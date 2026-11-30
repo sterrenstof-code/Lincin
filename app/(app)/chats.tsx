@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AttachmentInfo } from "@/lib/api/messages";
 
 import { DashedTile } from "@/components/lincin/modern/Bento";
@@ -17,7 +17,7 @@ import { useLang, useT } from "@/lib/i18n";
 import { useChatPreviews } from "@/lib/chat-preview";
 import { displayName, shortAgo } from "@/lib/lincin/model";
 import { DesktopChats } from "@/components/lincin/desktop/DesktopChats";
-import { openThread, pickThread, useIsDesktop } from "@/lib/lincin/desktop";
+import { bewaarLaatsteGesprek, openThread, pickThread, useIsDesktop } from "@/lib/lincin/desktop";
 import { GesprekkenDesktopEcht } from "@/components/lincin/catalogus/desktop/echt";
 import { useCatalogusDesktop } from "@/components/lincin/catalogus/desktop/weergave";
 import { ChatDetail } from "@/app/chat/[id]";
@@ -73,6 +73,11 @@ function ChatsMobile({ gekozen }: { gekozen?: string }) {
     all.sort((a, b) => (b.last_message_at ?? b.created_at).localeCompare(a.last_message_at ?? a.created_at));
     return all;
   }, [chats.data]);
+
+  // Desktop (catalogus): het gesprek in het midden. Zonder gekozen gesprek dat van de vorige keer (`pickThread`),
+  // en wat hier open staat, is de volgende keer weer het eerste.
+  const desktopOpen = catalogusDesktop ? (gekozen ?? pickThread(null, list)) : null;
+  useEffect(() => bewaarLaatsteGesprek(desktopOpen), [desktopOpen]);
 
   const inChats = useMemo(
     () => new Set(list.filter((c) => c.type === "direct").flatMap((c) => c.members.map((m) => m.id))),
@@ -134,8 +139,7 @@ function ChatsMobile({ gekozen }: { gekozen?: string }) {
   ];
 
   if (spec.layout === "catalogus" && catalogusDesktop) {
-    // Zonder gekozen gesprek: het laatste, maar niet als er iets ongelezen is (`pickThread`).
-    const open = gekozen ?? pickThread(null, list);
+    const open = desktopOpen;
     return (
       <>
         <GesprekkenDesktopEcht

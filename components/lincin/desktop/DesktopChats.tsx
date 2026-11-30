@@ -9,7 +9,7 @@ import { listMyFriendships } from "@/lib/api/friends";
 import { RASTER, color, friendColor, pageTint, useHueChoices, useScheme, useThemeSpec } from "@/lib/design/theme";
 import { mono, sans, serif } from "@/lib/design/type";
 import { useLang, useT, type Lang } from "@/lib/i18n";
-import { pickThread } from "@/lib/lincin/desktop";
+import { bewaarLaatsteGesprek, pickThread } from "@/lib/lincin/desktop";
 
 import { chatHue, ChatList, useSortedChats } from "./ChatList";
 import { DesktopShell, PageHead } from "./Shell";
@@ -48,6 +48,8 @@ export function DesktopChats({ chatId }: { chatId?: string | null }) {
   useEffect(() => {
     if (!chatId && !picked && current) setPicked(current);
   }, [chatId, picked, current]);
+  // Wat hier open staat, opent Gesprekken de volgende keer weer (`pickThread`).
+  useEffect(() => bewaarLaatsteGesprek(current), [current]);
   const chat = list.find((c) => c.id === current) ?? null;
   const tint = chat ? friendColor(chatHue(chat, myUserId), scheme).fill : null;
   const unread = list.reduce((n, c) => n + (c.unread_count ?? 0), 0);
