@@ -74,9 +74,12 @@ const stil = () => typeof window !== "undefined" && !!window.matchMedia?.("(pref
 export function AlbumRol({
   beelden,
   weg,
+  wissel = false,
   klik,
 }: {
   beelden: string[];
+  /** Weg omdat een andere bijdrage opengaat (← →): niet terugvliegen, alleen vervagen. */
+  wissel?: boolean;
   /** Het album gaat dicht: vervagen, dan verdwijnt hij (de ouder wacht). */
   weg: boolean;
   klik: (opFoto: boolean) => void;
@@ -95,6 +98,8 @@ export function AlbumRol({
     const pic = document.querySelector<HTMLElement>('[data-meet="stuk"][aria-current] [data-meet="foto"]');
     fotootje.current = pic;
     const bron = pic?.getBoundingClientRect();
+    const hang = pic?.closest<HTMLElement>('[data-meet="stuk"]');
+    const dim = hang ? Number(getComputedStyle(hang).opacity) || 1 : 1;
     if (pic) {
       pic.style.visibility = "hidden";
       pic.dataset.albumrol = eigen.current;
@@ -109,7 +114,8 @@ export function AlbumRol({
       if (bron && doel.width && doel.height) {
         // Het fotootje is anders bijgesneden dan de grote foto: één schaal die
         // het fotootje vult, en een uitsnede die meegroeit, zodat niets uitrekt.
-        eerste.animate([opFotootje(bron, doel), THUIS], { duration: v.duur, easing: v.easing });
+        // Vanaf een gedimde buur (← →) begint hij even gedimd en wordt onderweg fel.
+        eerste.animate([{ ...opFotootje(bron, doel), opacity: dim }, { ...THUIS, opacity: 1 }], { duration: v.duur, easing: v.easing });
       } else {
         eerste.animate([{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }], { duration: v.duur, easing: v.easing });
       }
@@ -150,6 +156,8 @@ export function AlbumRol({
     const r = rol.current;
     if (!weg || !r) return;
     if (stil()) return void r.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: "forwards" });
+    // Wisselen: het fotootje is nu een gedimde buur, terugvliegen zou er fel naast blijven hangen.
+    if (wissel) return void r.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: "ease-out", fill: "forwards" });
     const [eerste, ...rest] = Array.from(r.querySelectorAll<HTMLImageElement>("img"));
     const bron = landing(fotootje.current);
     const doel = eerste?.getBoundingClientRect();
@@ -180,7 +188,7 @@ export function AlbumRol({
     rest.forEach((img) => img.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(60px)" }], { ...opties, duration: SLUIT_MS * 0.5 }));
     r.querySelector(".S")?.animate([{ opacity: 1 }, { opacity: 0 }], { ...opties, duration: 150 });
     r.animate([{ backgroundColor: getComputedStyle(r).backgroundColor }, { backgroundColor: "transparent" }], { ...opties, duration: SLUIT_MS * 0.7 });
-  }, [weg]);
+  }, [weg, wissel]);
 
   return (
     <div

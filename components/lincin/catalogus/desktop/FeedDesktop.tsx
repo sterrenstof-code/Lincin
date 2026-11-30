@@ -144,7 +144,7 @@ export function FeedDesktop(props: FeedDesktopProps) {
    */
   const albumOpen = open && weergave === "wand" ? (stukken.find((s) => s.id === open)?.beelden ?? null) : null;
   // De kolom blijft na het sluiten nog even staan: de foto vliegt terug naar de wand (AlbumRol).
-  const [rol, setRol] = useState<{ id: string; beelden: string[]; weg: boolean; n: number } | null>(null);
+  const [rol, setRol] = useState<{ id: string; beelden: string[]; weg: boolean; wissel?: boolean; n: number } | null>(null);
   const rolTeller = useRef(0);
   const albumSleutel = albumOpen ? `${open}|${albumOpen.join("|")}` : "";
   useEffect(() => {
@@ -154,7 +154,8 @@ export function FeedDesktop(props: FeedDesktopProps) {
       setRol({ id: open, beelden: albumOpen, weg: false, n: ++rolTeller.current });
       return;
     }
-    setRol((r) => (r && !r.weg ? { ...r, weg: true } : r));
+    // Naar een andere bijdrage (← →) vervaagt de kolom alleen; echt dicht vliegt de foto terug naar de wand.
+    setRol((r) => (r && !r.weg ? { ...r, weg: true, wissel: !!open } : r));
     const t = setTimeout(() => setRol((r) => (r?.weg ? null : r)), SLUIT_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -280,6 +281,7 @@ export function FeedDesktop(props: FeedDesktopProps) {
             key={`album-${rol.n}`}
             beelden={rol.beelden}
             weg={rol.weg}
+            wissel={!!rol.wissel}
             klik={(opFoto) => {
               if (rol.weg) return;
               if (opFoto && props.naarPagina) props.naarPagina(rol.id);
