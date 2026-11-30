@@ -82,10 +82,26 @@ export const CSS = `
 
 /* het paneel */
 .cd .panel{background:var(--card);color:var(--k);display:flex;flex-direction:column;min-height:0;height:100%}
-.cd .cm{display:flex;gap:10px;padding:10px 20px 2px;cursor:pointer;position:relative}
-/* Een antwoord: ingesprongen tot onder de tekst van zijn reactie, met een lijn in het vlak die het eraan hangt. */
-.cd .cm.antwoord{padding-left:68px;padding-top:4px}
-.cd .cm.antwoord::before{content:"";position:absolute;left:33px;top:0;bottom:0;width:2px;background:var(--g)}
+/* Een reactie, zoals op Instagram: naam vet vóór de tekst, klein eronder wat je ermee kunt, rechts een hartje. */
+.cd .cm{display:flex;align-items:flex-start;gap:12px;padding:10px 12px 10px 20px;position:relative}
+/* Een antwoord: ingesprongen tot onder de tekst van zijn reactie. */
+.cd .cm.antwoord{padding-left:64px;padding-top:2px}
+.cd .cm-tekst{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.cd .cm-naam{font-weight:600;margin-right:6px}
+.cd .cm-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:4px;font-size:12px;color:var(--dim)}
+.cd .cm-meta button{font-size:12px;font-weight:600;color:var(--dim);padding:2px 0}
+.cd .cm-meta button:hover{color:var(--k)}
+.cd .cm-hart{width:32px;height:32px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--dim)}
+/* Een emoji op de bijdrage: een blokje met zijn aantal; de jouwe in de accentkleur. */
+.cd .emo{height:32px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border:1px solid var(--g)}
+.cd .emo[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.cd .emo:hover{border-color:var(--k)}
+.cd .kiezer{position:absolute;left:12px;top:100%;margin-top:4px;z-index:3;background:var(--card);box-shadow:0 24px 60px rgba(20,18,16,.28);display:flex;padding:4px}
+.cd .kiezer button{width:44px;height:44px;font-size:22px;display:flex;align-items:center;justify-content:center}
+.cd .kiezer button:hover,.cd .kiezer button[aria-checked=true]{background:var(--g)}
+.cd .wielijst{position:absolute;left:12px;top:100%;margin-top:4px;z-index:3;width:300px;max-height:320px;overflow:auto;background:var(--card);color:var(--k);box-shadow:0 24px 60px rgba(20,18,16,.28);display:flex;flex-direction:column;padding-bottom:6px}
+.cd .wielijst .wie{display:flex;align-items:center;gap:10px;padding:6px 16px;min-height:44px}
+.cd .wielijst .wie[role=button]:hover{background:var(--g)}
 .cd .field{flex:1;height:44px;border:1px solid var(--k);background:var(--card);padding:0 12px}
 .cd label>.field{flex:none}
 .cd textarea.field{height:auto;min-height:96px;padding:10px 12px;line-height:1.5;resize:vertical;font:inherit;color:inherit;border-radius:0;outline:none}

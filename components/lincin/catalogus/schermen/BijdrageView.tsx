@@ -40,6 +40,11 @@ export type Reactie = {
   gebruiker?: string | null;
   hartjes: number;
   vindIkLeuk: boolean;
+  /** Je eigen reactie: aanpassen. */
+  eigen?: boolean;
+  /** Mag weg: je eigen reactie, of een reactie onder je eigen bijdrage. */
+  magWeg?: boolean;
+  bewerkt?: boolean;
 };
 
 export type MenuRegel = { label: string; gevaar?: boolean; doe: () => void };

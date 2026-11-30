@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 
 import type { PrivateTarget } from "@/components/lincin/PrivateSheet";
-import type { EntityComment } from "@/lib/api/entity-comments";
+import { updateEntityComment, type EntityComment } from "@/lib/api/entity-comments";
 import { deletePost, getPost, type PostWithAuthor } from "@/lib/api/posts";
 import { useAuth } from "@/lib/auth/provider";
 import { confirm } from "@/lib/confirm";
@@ -85,6 +85,9 @@ export function useBijdrage(id: string, { naVerwijderen }: { naVerwijderen?: () 
         gebruiker: a?.username ?? null,
         hartjes: l.count,
         vindIkLeuk: l.liked,
+        eigen: c.user_id === me,
+        magWeg: m.canDelete(c),
+        bewerkt: !!c.edited_at,
       };
     };
     const uit = m.roots.flatMap((r) => [een(r, false), ...m.repliesOf(r.id).map((c) => een(c, antwoordenIngesprongen))]);
@@ -182,6 +185,22 @@ export function useBijdrage(id: string, { naVerwijderen }: { naVerwijderen?: () 
     setFocus((n) => n + 1);
   }
 
+  async function bewerkReactie(cid: string, body: string) {
+    await updateEntityComment(cid, body.trim());
+    await qc.invalidateQueries({ queryKey: ["entity-comments", "post", id] });
+  }
+
+  async function verwijderReactie(cid: string) {
+    const ok = await confirm("Reactie verwijderen?", "Hij verdwijnt voor iedereen.", { affirmativeLabel: "Verwijder", destructive: true });
+    if (!ok) return;
+    try {
+      await m.remove(cid);
+      invalidatePostCaches(qc);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t.failed);
+    }
+  }
+
   const antwoordNaam = replyTo ? (replyTo.user_id === me ? t.me : displayName(m.authorOf(replyTo))) : null;
   const onder = card ? [card.caption, card.body].filter(Boolean).join("\n\n") : "";
 
@@ -201,6 +220,8 @@ export function useBijdrage(id: string, { naVerwijderen }: { naVerwijderen?: () 
     stuur,
     antwoord,
     stopAntwoord: () => setReplyTo(null),
+    bewerkReactie,
+    verwijderReactie,
     antwoordNaam,
     praatOver,
     sheet,

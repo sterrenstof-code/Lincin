@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { replaceEmoticons } from "@/lib/emoji";
+import { DRAWER_EMOJI, LIKE } from "@/lib/lincin/likes";
 
-import { Acties, Spec, Sq, TekstMetNamen, klikbaar } from "./Delen";
-import type { PaneelInhoud, PaneelNav } from "./typen";
+import { Ballon, Hart, Spec, Sq, TekstMetNamen, klikbaar } from "./Delen";
+import type { PaneelInhoud, PaneelNav, PaneelReactie } from "./typen";
 
 /**
  * Het paneel van een geopend stuk (briefing §4), in alle vier de weergaven
@@ -150,8 +151,8 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
           />
         </span>
       </div>
-      <div style={{ height: 48, flex: "none", display: "flex", alignItems: "center", gap: 6, padding: "0 12px", borderBottom: "2px solid var(--g)" }} data-meet="paneel-acties">
-        <Acties hartjes={p.hartjes} vindIkLeuk={p.vindIkLeuk} reacties={p.aantalReacties} leuk={p.doe.leuk} reageer={() => veld.current?.focus()} />
+      <div style={{ minHeight: 48, flex: "none", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, padding: "4px 12px", borderBottom: "2px solid var(--g)", position: "relative" }} data-meet="paneel-acties">
+        <Interacties p={p} reageer={() => veld.current?.focus()} />
         <span style={{ flex: 1 }} />
         {p.link ? (
           <a className="S link" style={{ padding: "0 8px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} href={p.link.url} target="_blank" rel="noopener noreferrer" data-meet="paneel-link">
@@ -173,25 +174,7 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
             {bewerken}
           </div>
         ) : p.reacties.length ? (
-          p.reacties.map((c) => (
-            <div
-              key={c.id}
-              className={c.antwoord ? "cm antwoord" : "cm"}
-              role="button"
-              tabIndex={0}
-              aria-label={`Antwoord aan ${c.naam}`}
-              onClick={() => p.doe.antwoord(c.id)}
-              onKeyDown={(e) => e.key === "Enter" && p.doe.antwoord(c.id)}
-            >
-              {naarProfiel(c, <Sq kleur={c.linc.kleur} initiaal={c.linc.initiaal} beeld={c.linc.beeld} maat={28} />, true)}
-              <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2, paddingBottom: 10 }}>
-                <span className="S">{naarProfiel(c, c.naam)}</span>
-                <span style={{ lineHeight: 1.35, overflowWrap: "anywhere" }}>
-                  <TekstMetNamen tekst={c.tekst} profiel={p.doe.profiel} />
-                </span>
-              </span>
-            </div>
-          ))
+          p.reacties.map((c) => <ReactieRij key={c.id} c={c} p={p} naarProfiel={naarProfiel} />)
         ) : (
           <div className="S dim" style={{ padding: "18px 20px" }}>
             Nog geen reacties
@@ -231,6 +214,228 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
           Stuur
         </button>
       </form>
+    </div>
+  );
+}
+
+/** Sluit een uitklapper bij Escape of een klik ernaast. */
+function useSluit(open: boolean, sluit: () => void) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const toets = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      sluit();
+    };
+    const klik = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) sluit();
+    };
+    window.addEventListener("keydown", toets, true);
+    document.addEventListener("mousedown", klik, true);
+    return () => {
+      window.removeEventListener("keydown", toets, true);
+      document.removeEventListener("mousedown", klik, true);
+    };
+  }, [open, sluit]);
+  return ref;
+}
+
+/** "Anna, Ben en 2 anderen", voor bij het hoveren. */
+function namen(wie: string[] | undefined): string | undefined {
+  if (!wie?.length) return undefined;
+  if (wie.length <= 3) return wie.length === 1 ? wie[0] : `${wie.slice(0, -1).join(", ")} en ${wie[wie.length - 1]}`;
+  return `${wie.slice(0, 2).join(", ")} en ${wie.length - 2} anderen`;
+}
+
+/**
+ * Wat je met een bijdrage doet: het hartje, de andere emoji uit de lade,
+ * en de reacties. Elke emoji die iemand gaf staat als blokje met zijn
+ * aantal; een klik zet de jouwe aan of uit, hoveren zegt wie. Een klik op
+ * het aantal naast het hartje toont iedereen die reageerde, met wat.
+ */
+function Interacties({ p, reageer }: { p: PaneelInhoud; reageer: () => void }) {
+  const [kies, setKies] = useState(false);
+  const [lijst, setLijst] = useState(false);
+  const kiesRef = useSluit(kies, () => setKies(false));
+  const lijstRef = useSluit(lijst, () => setLijst(false));
+  const emoji = p.emoji ?? [];
+  const geef = p.doe.emoji;
+  return (
+    <>
+      <button className="act" aria-pressed={p.vindIkLeuk} aria-label="Vind ik leuk" title={namen(p.hartjeVan)} onClick={p.doe.leuk} style={{ paddingRight: 2 }}>
+        <Hart aan={p.vindIkLeuk} maat={24} />
+      </button>
+      <span ref={lijstRef} style={{ display: "flex" }}>
+        <button className="act" style={{ paddingLeft: 2, minWidth: 0 }} aria-label={`${p.hartjes} reageerden: toon wie`} aria-expanded={lijst} disabled={!p.reageerders?.length} onClick={() => setLijst((o) => !o)}>
+          {p.hartjes}
+        </button>
+        {lijst && p.reageerders?.length ? (
+          <span className="wielijst" role="dialog" aria-label="Wie reageerde">
+            <span className="S dim" style={{ padding: "10px 16px 4px" }}>
+              Wie reageerde
+            </span>
+            {p.reageerders.map((r, i) => (
+              <a
+                key={i}
+                className="wie"
+                {...(r.gebruiker && p.doe.profiel ? klikbaar(() => p.doe.profiel!(r.gebruiker!)) : {})}
+              >
+                <Sq kleur={r.linc.kleur} initiaal={r.linc.initiaal} beeld={r.linc.beeld} maat={28} />
+                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600, fontSize: 14 }}>{r.naam}</span>
+                <span style={{ fontSize: 18, letterSpacing: 2 }}>{r.emoji.join("")}</span>
+              </a>
+            ))}
+          </span>
+        ) : null}
+      </span>
+      <button className="act" aria-label="Reacties" onClick={reageer}>
+        <Ballon maat={24} />
+        {p.aantalReacties}
+      </button>
+      {emoji.map((e) => (
+        <button key={e.emoji} className="emo" aria-pressed={e.mijn} title={namen(e.wie)} aria-label={`${e.emoji} ${e.aantal}: ${namen(e.wie)}`} onClick={() => geef?.(e.emoji)} disabled={!geef}>
+          <span style={{ fontSize: 16 }}>{e.emoji}</span>
+          {e.aantal}
+        </button>
+      ))}
+      {geef ? (
+        <span ref={kiesRef} style={{ display: "flex" }}>
+          <button className="emo" aria-label="Reageer met een emoji" aria-expanded={kies} title="Reageer met een emoji" onClick={() => setKies((o) => !o)}>
+            <span style={{ fontSize: 16 }}>☺</span>+
+          </button>
+          {kies ? (
+            <span className="kiezer" role="menu" aria-label="Kies een emoji">
+              {DRAWER_EMOJI.filter((e) => e !== LIKE).map((e) => {
+                const aan = emoji.some((x) => x.emoji === e && x.mijn);
+                return (
+                  <button
+                    key={e}
+                    role="menuitemcheckbox"
+                    aria-checked={aan}
+                    aria-label={e}
+                    onClick={() => {
+                      setKies(false);
+                      geef(e);
+                    }}
+                  >
+                    {e}
+                  </button>
+                );
+              })}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Eén reactie, zoals op Instagram: de naam vet vóór de tekst, daaronder
+ * klein de tijd en wat je ermee kunt (Antwoord, Bewerk, Verwijder), rechts
+ * een hartje. Een antwoord springt in onder de tekst van zijn reactie.
+ */
+function ReactieRij({
+  c,
+  p,
+  naarProfiel,
+}: {
+  c: PaneelReactie;
+  p: PaneelInhoud;
+  naarProfiel: (c: PaneelReactie, inhoud: ReactNode, beeld?: boolean) => ReactNode;
+}) {
+  const [bewerk, setBewerk] = useState(false);
+  const [tekst, setTekst] = useState(c.tekst);
+  const [bezig, setBezig] = useState(false);
+  const kanBewerken = !!c.eigen && !!p.doe.bewerkReactie;
+  const kanWeg = !!c.magWeg && !!p.doe.verwijderReactie;
+
+  async function bewaar() {
+    const nieuw = tekst.trim();
+    if (!nieuw || nieuw === c.tekst || bezig) return void (nieuw === c.tekst && setBewerk(false));
+    setBezig(true);
+    try {
+      await p.doe.bewerkReactie!(c.id, nieuw);
+      setBewerk(false);
+    } catch {
+      // Het veld blijft open met je tekst; opnieuw proberen kan.
+    } finally {
+      setBezig(false);
+    }
+  }
+
+  return (
+    <div className={c.antwoord ? "cm antwoord" : "cm"}>
+      {naarProfiel(c, <Sq kleur={c.linc.kleur} initiaal={c.linc.initiaal} beeld={c.linc.beeld} maat={c.antwoord ? 24 : 32} />, true)}
+      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        {bewerk ? (
+          <form
+            style={{ display: "flex", flexDirection: "column", gap: 6 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void bewaar();
+            }}
+          >
+            <input
+              className="field"
+              autoFocus
+              aria-label="Pas je reactie aan"
+              value={tekst}
+              onChange={(e) => setTekst(replaceEmoticons(e.target.value))}
+              onKeyDown={(e) => {
+                if (e.key !== "Escape") return;
+                e.stopPropagation();
+                setTekst(c.tekst);
+                setBewerk(false);
+              }}
+            />
+            <span className="cm-meta">
+              <button type="submit" disabled={bezig}>
+                {bezig ? "Bewaren…" : "Bewaar"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTekst(c.tekst);
+                  setBewerk(false);
+                }}
+              >
+                Annuleer
+              </button>
+            </span>
+          </form>
+        ) : (
+          <>
+            <span className="cm-tekst">
+              <span className="cm-naam">{naarProfiel(c, c.naam)}</span>
+              <TekstMetNamen tekst={c.tekst} profiel={p.doe.profiel} />
+            </span>
+            <span className="cm-meta">
+              {c.tijd ? <span>{c.tijd}</span> : null}
+              {c.bewerkt ? <span>bewerkt</span> : null}
+              {c.hartjes ? <span>{c.hartjes === 1 ? "1 hartje" : `${c.hartjes} hartjes`}</span> : null}
+              <button onClick={() => p.doe.antwoord(c.id)}>Antwoord</button>
+              {kanBewerken ? (
+                <button
+                  onClick={() => {
+                    setTekst(c.tekst);
+                    setBewerk(true);
+                  }}
+                >
+                  Bewerk
+                </button>
+              ) : null}
+              {kanWeg ? <button onClick={() => p.doe.verwijderReactie!(c.id)}>Verwijder</button> : null}
+            </span>
+          </>
+        )}
+      </span>
+      {p.doe.leukReactie && !bewerk ? (
+        <button className="cm-hart" aria-pressed={!!c.vindIkLeuk} aria-label="Vind deze reactie leuk" onClick={() => p.doe.leukReactie!(c.id)}>
+          <Hart aan={!!c.vindIkLeuk} maat={14} />
+        </button>
+      ) : null}
     </div>
   );
 }

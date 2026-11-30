@@ -62,6 +62,28 @@ export type PaneelReactie = {
   antwoord: boolean;
   /** De gebruikersnaam: beeld en naam gaan naar het profiel. */
   gebruiker?: string | null;
+  /** "2 u", onder de tekst. */
+  tijd?: string;
+  /** Hartjes op deze reactie, en of jij er een gaf. */
+  hartjes?: number;
+  vindIkLeuk?: boolean;
+  /** Je eigen reactie: aanpassen. */
+  eigen?: boolean;
+  /** Verwijderen: je eigen reactie, of elke reactie onder je eigen bijdrage. */
+  magWeg?: boolean;
+  /** Ooit aangepast. */
+  bewerkt?: boolean;
+};
+
+/** Een emoji op een bijdrage: hoeveel mensen, en of jij erbij bent. */
+export type PaneelEmoji = { emoji: string; aantal: number; mijn: boolean; /** Wie hem gaf, voor bij het hoveren. */ wie: string[] };
+
+/** Iemand die op de bijdrage reageerde, met al zijn emoji. */
+export type PaneelReageerder = {
+  naam: string;
+  linc: { beeld?: string | null; kleur: string | null; initiaal: string };
+  gebruiker?: string | null;
+  emoji: string[];
 };
 
 /** Wat het paneel van een bijdrage toont (briefing §4, punt 4). */
@@ -76,6 +98,12 @@ export type PaneelInhoud = {
   /** "Bericht aan …"; leeg bij je eigen bijdrage. */
   berichtAan: string | null;
   reacties: PaneelReactie[];
+  /** De emoji op de bijdrage naast het hartje, met hun aantal. */
+  emoji?: PaneelEmoji[];
+  /** Wie het hartje gaf, voor bij het hoveren. */
+  hartjeVan?: string[];
+  /** Iedereen die reageerde, jij eerst: de lijst achter het aantal. */
+  reageerders?: PaneelReageerder[];
   /** Een regel onder de reacties (meer laden, laden, mislukt). */
   meer?: ReactNode;
   invoer: string;
@@ -98,6 +126,14 @@ export type PaneelInhoud = {
     stopAntwoord: () => void;
     /** Een @naam in een reactie: naar dat profiel. */
     profiel?: (gebruiker: string) => void;
+    /** Een emoji op de bijdrage geven of terugnemen. */
+    emoji?: (emoji: string) => void;
+    /** Een hartje op een reactie. */
+    leukReactie?: (id: string) => void;
+    /** Je eigen reactie aanpassen; gooit als het niet lukt. */
+    bewerkReactie?: (id: string, tekst: string) => Promise<void>;
+    /** Een reactie verwijderen, na bevestiging. */
+    verwijderReactie?: (id: string) => void;
   };
 };
 

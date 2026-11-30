@@ -6,7 +6,8 @@ import { PrivateSheet } from "@/components/lincin/PrivateSheet";
 import { useFeed } from "@/components/lincin/feed/useFeed";
 import { useAuth } from "@/lib/auth/provider";
 import { setPreference, useScheme } from "@/lib/design/theme";
-import { LIKE } from "@/lib/lincin/likes";
+import { DRAWER_EMOJI, LIKE, type Reactor } from "@/lib/lincin/likes";
+import { displayName } from "@/lib/lincin/model";
 import { usePrefs } from "@/lib/lincin/prefs";
 import type { CardPost } from "@/lib/lincin/model";
 import { safeHttpUrl } from "@/lib/safe-url";
@@ -15,6 +16,7 @@ import { CardVoorwerp, datumVan, soortVan, titelVan } from "../kaart";
 import { useCatNav } from "../nav";
 import { vandaag } from "../schermen/FeedCatalogus";
 import { useBijdrage } from "../schermen/useBijdrage";
+import { lincKleur } from "../stijl";
 import { BijdragePagina, type BijdrageStuk } from "./BijdragePagina";
 import { EventsDesktop, type EventRij, type Maand } from "./EventsDesktop";
 import { FeedDesktop } from "./FeedDesktop";
@@ -37,7 +39,7 @@ import { WeergaveKnop } from "./WeergaveKnop";
 import { CSS } from "./stijl";
 import { Paneel } from "./Paneel";
 import { kiesWeergave, useWeergave } from "./weergave";
-import type { DStuk, KaderNav, PaneelInhoud, PaneelNav, Stand, Tab } from "./typen";
+import type { DStuk, KaderNav, PaneelEmoji, PaneelInhoud, PaneelNav, Stand, Tab } from "./typen";
 
 /**
  * Catalogus op desktop op echte gegevens: de feed (`useFeed`), het paneel
@@ -282,8 +284,27 @@ function paneelInhoud(b: Bijdrage, router: ReturnType<typeof useRouter>, stuk?: 
           linc: { beeld: typeof r.linc.beeld === "string" ? r.linc.beeld : null, kleur: r.linc.kleur ?? null, initiaal: r.linc.initiaal },
           antwoord: r.antwoord,
           gebruiker: r.gebruiker,
+          tijd: r.tijd,
+          hartjes: r.hartjes,
+          vindIkLeuk: r.vindIkLeuk,
+          eigen: r.eigen,
+          magWeg: r.magWeg,
+          bewerkt: r.bewerkt,
         }))
       : [],
+    emoji: p ? emojiVan(b) : undefined,
+    hartjeVan: p ? b.likes.reactors.filter((r) => r.emojis.includes(LIKE)).map((r) => wieVan(r)) : undefined,
+    reageerders: p
+      ? b.likes.reactors.map((r) => {
+          const naam = wieVan(r);
+          return {
+            naam,
+            linc: { beeld: r.profile?.avatar_url ?? null, kleur: lincKleur(r.userId), initiaal: naam.slice(0, 1).toUpperCase() },
+            gebruiker: r.me ? null : (r.profile?.username ?? null),
+            emoji: r.emojis,
+          };
+        })
+      : undefined,
     meer,
     invoer: b.draft,
     antwoordAan: b.antwoordNaam,
@@ -305,8 +326,29 @@ function paneelInhoud(b: Bijdrage, router: ReturnType<typeof useRouter>, stuk?: 
       antwoord: b.antwoord,
       stopAntwoord: b.stopAntwoord,
       profiel: (gebruiker) => router.push(`/user/${gebruiker}` as never),
+      emoji: (e) => b.likes.toggle(e),
+      leukReactie: (cid) => b.comments.toggleLike(cid),
+      bewerkReactie: b.bewerkReactie,
+      verwijderReactie: b.verwijderReactie,
     },
   };
+}
+
+/**
+ * De emoji op een bijdrage naast het hartje (dat heeft zijn eigen knop):
+ * eerst de vaste uit de lade, dan wat iemand anders koos, elk met hoeveel
+ * mensen. Een emoji die niemand gaf staat er niet, behalve in de kiezer.
+ */
+function emojiVan(b: Bijdrage): PaneelEmoji[] {
+  const wie = new Map<string, string[]>();
+  for (const r of b.likes.reactors) for (const e of r.emojis) if (e !== LIKE) wie.set(e, [...(wie.get(e) ?? []), wieVan(r)]);
+  const tel = new Map([...wie].map(([e, n]) => [e, n.length]));
+  const volgorde = [...DRAWER_EMOJI.filter((e) => tel.has(e)), ...[...tel.keys()].filter((e) => !(DRAWER_EMOJI as readonly string[]).includes(e))];
+  return volgorde.map((e) => ({ emoji: e, aantal: tel.get(e)!, mijn: b.likes.mine.has(e), wie: wie.get(e)! }));
+}
+
+function wieVan(r: Reactor): string {
+  return r.me ? "Jij" : displayName(r.profile);
 }
 
 /** Het paneel op echte gegevens: de inhoud van de bijdragepagina, zonder het beeld. */

@@ -516,13 +516,23 @@ function DevPagina() {
             berichtAan: tekst ? null : x.wie,
             reacties: tekst
               ? [
-                  { id: "t1", naam: "Mie", tekst: "Zooo mooi geschreven", linc: { kleur: "#8A9273", initiaal: "M" }, antwoord: false },
-                  { id: "t2", naam: "jij", tekst: "dankje @mie!", linc: { kleur: "#D9D7D1", initiaal: "J" }, antwoord: true },
+                  { id: "t1", naam: "Mie", tekst: "Zooo mooi geschreven", linc: { kleur: "#8A9273", initiaal: "M" }, antwoord: false, tijd: "2 u", hartjes: 1 },
+                  { id: "t2", naam: "Jij", tekst: "dankje @mie!", linc: { kleur: "#D9D7D1", initiaal: "J" }, antwoord: true, tijd: "1 u", eigen: true, magWeg: true, bewerkt: true },
                 ]
               : reacties,
+            emoji: [
+              { emoji: "🔥", aantal: 2, mijn: true, wie: ["Jij", "Mie"] },
+              { emoji: "😂", aantal: 1, mijn: false, wie: ["Noor"] },
+            ],
+            hartjeVan: ["Mie", "Sem"],
+            reageerders: [
+              { naam: "Jij", linc: { kleur: "#D9D7D1", initiaal: "J" }, emoji: ["🔥"] },
+              { naam: "Mie", linc: { kleur: "#8A9273", initiaal: "M" }, emoji: ["❤️", "🔥"] },
+              { naam: "Noor", linc: { kleur: "#6E8A97", initiaal: "N" }, emoji: ["😂"] },
+            ],
             invoer: "",
             antwoordAan: null,
-            doe: { leuk: () => {}, bericht: () => {}, tekst: () => {}, stuur: () => {}, antwoord: () => {}, stopAntwoord: () => {}, profiel: setProfielVan },
+            doe: { leuk: () => {}, bericht: () => {}, tekst: () => {}, stuur: () => {}, antwoord: () => {}, stopAntwoord: () => {}, profiel: setProfielVan, emoji: () => {}, leukReactie: () => {}, bewerkReactie: async () => {}, verwijderReactie: () => {} },
           }}
         />
       </DesktopPagina>
