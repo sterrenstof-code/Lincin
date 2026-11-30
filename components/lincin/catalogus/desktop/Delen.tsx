@@ -36,10 +36,11 @@ export function Pic({
   picRef?: (el: HTMLSpanElement | null) => void;
 }) {
   const v = stuk.voorwerp;
+  const album = !!stuk.fotos && stuk.fotos > 1;
   return (
-    <span ref={picRef} className="pic" data-meet={meet} style={{ width: b, height: h, ...style }}>
+    <span ref={picRef} className={album ? "pic stapel" : "pic"} data-meet={meet} style={{ width: b, height: h, ...style }}>
       {stuk.beeld ? <img src={stuk.beeld} alt="" draggable={false} /> : null}
-      {stuk.fotos && stuk.fotos > 1 ? <AlbumTeken n={stuk.fotos} /> : null}
+      {album ? <AlbumTeken n={stuk.fotos!} klein={b < 120} /> : null}
       {!stuk.beeld && v ? (
         <span className="ding" style={{ width: v.b, height: v.h, transform: `scale(${Math.min(b / v.b, h / v.h)})` }}>
           {v.node}
@@ -178,16 +179,31 @@ export function TekstMetNamen({ tekst, profiel }: { tekst: string; profiel?: (ge
   );
 }
 
-/** Een album: twee gestapelde vlakken en het aantal foto's, rechtsboven op de foto. */
-export function AlbumTeken({ n }: { n: number }) {
+/**
+ * Een album, in één oogopslag: de foto ligt op een stapel (`.pic.stapel`,
+ * twee randen erachter), rechtsboven "1 / 4" op een donker blokje, en
+ * onderaan een streepje per foto, het eerste wit — zoals een carrousel.
+ */
+export function AlbumTeken({ n, klein = false }: { n: number; klein?: boolean }) {
+  // Op een klein beeld alleen het blokje; de strepen zouden de foto vullen.
+  const strepen = klein ? 0 : Math.min(n, 10);
   return (
-    <span className="album" aria-label={`${n} foto's`} data-meet="album">
-      <svg aria-hidden="true" width={9} height={9} viewBox="0 0 13 13" fill="none" stroke="currentColor" strokeWidth={1.3}>
-        <rect x="0.7" y="3.7" width="8.6" height="8.6" />
-        <path d="M3.7 3.7V.7h8.6v8.6H9.3" />
-      </svg>
-      {n}
-    </span>
+    <>
+      <span className="album" aria-label={`Album met ${n} foto's`} data-meet="album">
+        <svg aria-hidden="true" width={11} height={11} viewBox="0 0 13 13" fill="none" stroke="currentColor" strokeWidth={1.4}>
+          <rect x="0.7" y="3.7" width="8.6" height="8.6" />
+          <path d="M3.7 3.7V.7h8.6v8.6H9.3" />
+        </svg>
+        1 / {n}
+      </span>
+      {strepen ? (
+        <span className="album-strepen" aria-hidden="true">
+          {Array.from({ length: strepen }, (_, i) => (
+            <span key={i} className={i === 0 ? "aan" : undefined} />
+          ))}
+        </span>
+      ) : null}
+    </>
   );
 }
 

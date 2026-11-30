@@ -51,7 +51,12 @@ export const CSS = `
 .cd .pic{display:block;position:relative;flex:none;overflow:hidden;background:var(--ph)}
 .cd .pic>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cd .pic>.ding{position:absolute;left:0;top:0;transform-origin:0 0}
-.cd .pic>.album{position:absolute;left:6px;top:6px;z-index:1;display:flex;align-items:center;gap:3px;padding:3px 5px 3px 4px;background:rgba(20,18,16,.38);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:rgba(255,255,255,.92);font-size:9px;font-weight:500;line-height:1;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+/* Een album: de foto op een stapel van twee, "1 / 4" rechtsboven en een streepje per foto onderaan. */
+.cd .pic.stapel{box-shadow:4px -4px 0 -1px color-mix(in srgb,var(--k) 38%,transparent),8px -8px 0 -2px color-mix(in srgb,var(--k) 18%,transparent)}
+.cd .pic>.album{position:absolute;right:6px;top:6px;z-index:1;display:flex;align-items:center;gap:5px;padding:4px 7px;background:rgba(20,18,16,.72);color:#fff;font-size:11px;font-weight:600;line-height:1;letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cd .pic>.album-strepen{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:1;display:flex;gap:4px;padding:3px 5px;background:rgba(20,18,16,.32)}
+.cd .pic>.album-strepen>span{width:12px;height:3px;background:rgba(255,255,255,.5)}
+.cd .pic>.album-strepen>span.aan{background:#fff}
 .cd .kleine-acties{display:flex;gap:14px}
 .cd .kleine-acties button{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;min-height:28px}
 .cd .sq{flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#141210;overflow:hidden}
