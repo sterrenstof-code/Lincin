@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 
+import { useFeedNews } from "@/lib/lincin/feed-news";
 import { useUnread } from "@/lib/lincin/unread";
 
 import type { CatTab } from "./Tabbalk";
@@ -19,6 +20,7 @@ const TAB_HREF: Record<CatTab, string> = {
 export function useCatNav() {
   const router = useRouter();
   const unread = useUnread();
+  const feedNieuw = useFeedNews();
   return {
     router,
     tab: (t: CatTab) => router.push(TAB_HREF[t] as never),
@@ -28,6 +30,8 @@ export function useCatNav() {
     ongelezen: unread.chats > 0,
     berichten: unread.chats,
     verzoeken: unread.friendRequests,
+    /** Nieuwe bijdragen en reacties in de feed sinds je er keek. */
+    feedNieuw,
   };
 }
 

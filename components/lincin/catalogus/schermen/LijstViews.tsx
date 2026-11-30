@@ -20,6 +20,8 @@ export type Hoofd = {
   regels: Regel[];
   nieuweMeldingen: number;
   ongelezen: boolean;
+  /** Nieuwe bijdragen of reacties in de feed. */
+  feedNieuw?: boolean;
   meldingen: () => void;
   nieuw: () => void;
   tab: (t: CatTab) => void;
@@ -60,7 +62,7 @@ export type GesprekRij = {
 export function GesprekkenView({ hoofd, rijen, stand, onderaan }: { hoofd: Hoofd; rijen: GesprekRij[]; stand?: string | null; onderaan?: ReactNode }) {
   const c = useCat();
   return (
-    <Scherm kop={<HoofdKop h={hoofd} />} voet={<Tabbalk actief="chats" ongelezen={hoofd.ongelezen} onKies={hoofd.tab} />}>
+    <Scherm kop={<HoofdKop h={hoofd} />} voet={<Tabbalk actief="chats" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}>
       {rijen.map((r) => {
         const vet = r.nieuw > 0;
         return (
@@ -130,7 +132,7 @@ export type EventRij = {
 export function EventsView({ hoofd, rijen, stand, onderaan }: { hoofd: Hoofd; rijen: EventRij[]; stand?: string | null; onderaan?: ReactNode }) {
   const c = useCat();
   return (
-    <Scherm kop={<HoofdKop h={hoofd} />} voet={<Tabbalk actief="events" ongelezen={hoofd.ongelezen} onKies={hoofd.tab} />}>
+    <Scherm kop={<HoofdKop h={hoofd} />} voet={<Tabbalk actief="events" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}>
       {rijen.map((e) => (
         <View key={e.id} testID="band" style={{ flexShrink: 0, flexDirection: "row", columnGap: NAAD, backgroundColor: c.naad, borderTopWidth: NAAD, borderTopColor: c.naad }}>
           <Pressable
@@ -185,7 +187,7 @@ export type Ingang = { label: string; rechts: string; open: () => void };
 export function JijView({ hoofd, beeld, regels, ingangen }: { hoofd: Hoofd; beeld: LincBeeld; regels: Regel[]; ingangen: Ingang[] }) {
   const c = useCat();
   return (
-    <Scherm kop={<HoofdKop h={hoofd} />} voet={<Tabbalk actief="you" ongelezen={hoofd.ongelezen} onKies={hoofd.tab} />}>
+    <Scherm kop={<HoofdKop h={hoofd} />} voet={<Tabbalk actief="you" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}>
       <Band style={{ height: 300, padding: 12, justifyContent: "space-between" }}>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           {beeld.beeld ? <Foto b={150} h={190} beeld={beeld.beeld} /> : <Linc maat={150} letterMaat={48} {...beeld} style={{ height: 190 }} testID="voorwerp" />}

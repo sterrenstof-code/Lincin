@@ -40,6 +40,7 @@ function useHoofd(regels: Regel[]) {
     regels,
     nieuweMeldingen: nav.nieuweMeldingen,
     ongelezen: nav.ongelezen,
+    feedNieuw: nav.feedNieuw > 0,
     meldingen: nav.meldingen,
     nieuw: nav.nieuw,
     tab: nav.tab,

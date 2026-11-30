@@ -44,7 +44,7 @@ export type KaderNav = {
   datum: string;
   /** Aantal bijdragen, voor de kop van het blad. */
   inhoud: string;
-  /** Wat er nieuw is per tabblad: ongelezen berichten (Gesprekken), linc-verzoeken (Jij). */
+  /** Wat er nieuw is per tabblad: bijdragen en reacties (Feed), ongelezen berichten (Gesprekken), linc-verzoeken (Jij). */
   tellers: Partial<Record<Tab, number>>;
   /** Het aantal nieuwe meldingen. */
   nieuweMeldingen: number;

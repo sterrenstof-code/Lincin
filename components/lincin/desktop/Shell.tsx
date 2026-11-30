@@ -14,6 +14,7 @@ import { capf, mono, sans } from "@/lib/design/type";
 import { useLang, useT, type Lang } from "@/lib/i18n";
 import { displayName, groupByFriend, timeLabel, toCardPost, type CardPost } from "@/lib/lincin/model";
 import { setFriendOpen, setPref } from "@/lib/lincin/prefs";
+import { useFeedNews } from "@/lib/lincin/feed-news";
 import { useUnread, type Tab } from "@/lib/lincin/unread";
 import { Black, Label as OLabel, RedButton, RoundGlyph, Ser, SerifLink, Wordmark, useOmslag } from "../magazine/Omslag";
 import { useSeenPosts } from "@/lib/read-state";
@@ -140,10 +141,11 @@ type NavItem = { id: Tab; num: string; label: string; badge: number; href: strin
 function useNav(active: Tab): NavItem[] {
   const t = useT();
   const unread = useUnread();
+  const feedNews = useFeedNews();
   const pathname = usePathname();
   const onNotes = pathname.startsWith("/notifications");
   return [
-    { id: "feed", num: "01", label: t.tabFeed, badge: 0, href: TAB_HREF.feed, on: !onNotes && active === "feed" },
+    { id: "feed", num: "01", label: t.tabFeed, badge: active !== "feed" ? feedNews : 0, href: TAB_HREF.feed, on: !onNotes && active === "feed" },
     { id: "chats", num: "02", label: t.tabChats, badge: active !== "chats" ? unread.chats : 0, href: TAB_HREF.chats, on: active === "chats" },
     { id: "events", num: "03", label: t.tabEvents, badge: 0, href: TAB_HREF.events, on: active === "events" },
     { id: "you", num: "04", label: t.tabYou, badge: active !== "you" ? unread.friendRequests : 0, href: TAB_HREF.you, on: !onNotes && active === "you" },

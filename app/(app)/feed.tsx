@@ -1,3 +1,6 @@
+import { useFocusEffect } from "expo-router";
+import { useCallback } from "react";
+
 import { DesktopFeed } from "@/components/lincin/desktop/DesktopFeed";
 import { FeedDesktopEcht } from "@/components/lincin/catalogus/desktop/echt";
 import { useCatalogusDesktop } from "@/components/lincin/catalogus/desktop/weergave";
@@ -5,7 +8,9 @@ import { FeedCatalogus } from "@/components/lincin/catalogus/schermen/FeedCatalo
 import { FeedMagazine } from "@/components/lincin/feed/FeedMagazine";
 import { FeedModern } from "@/components/lincin/modern/FeedModern";
 import { useLincinTheme } from "@/components/lincin/ThemeProvider";
+import { useAuth } from "@/lib/auth/provider";
 import { useIsDesktop } from "@/lib/lincin/desktop";
+import { markFeedSeen } from "@/lib/lincin/feed-news";
 import { usePageTitle } from "@/lib/page-title";
 
 /**
@@ -19,6 +24,17 @@ import { usePageTitle } from "@/lib/page-title";
  */
 export default function FeedScreen() {
   usePageTitle("Feed");
+  // Wie de feed opent of verlaat, heeft gezien wat er stond: de teller bij
+  // "Feed" begint dan opnieuw (lib/lincin/feed-news.ts).
+  const { session } = useAuth();
+  const myId = session?.user.id ?? "";
+  useFocusEffect(
+    useCallback(() => {
+      if (!myId) return;
+      markFeedSeen(myId);
+      return () => markFeedSeen(myId);
+    }, [myId]),
+  );
   const { theme } = useLincinTheme();
   const desktop = useIsDesktop();
   // Catalogus op een breed scherm: de vier weergaven (components/lincin/catalogus/desktop).
