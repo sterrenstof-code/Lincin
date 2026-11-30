@@ -144,11 +144,14 @@ export function FeedDesktop(props: FeedDesktopProps) {
    */
   const albumOpen = open && weergave === "wand" ? (stukken.find((s) => s.id === open)?.beelden ?? null) : null;
   // De kolom blijft na het sluiten nog even staan: de foto vliegt terug naar de wand (AlbumRol).
-  const [rol, setRol] = useState<{ id: string; beelden: string[]; weg: boolean } | null>(null);
+  const [rol, setRol] = useState<{ id: string; beelden: string[]; weg: boolean; n: number } | null>(null);
+  const rolTeller = useRef(0);
   const albumSleutel = albumOpen ? `${open}|${albumOpen.join("|")}` : "";
   useEffect(() => {
     if (albumOpen && open) {
-      setRol({ id: open, beelden: albumOpen, weg: false });
+      // Elke keer openen is een verse kolom, ook als de vorige van hetzelfde album nog aan het sluiten is
+      // (snel heen en weer met ← →): die hergebruiken liet een lege, onzichtbare kolom achter.
+      setRol({ id: open, beelden: albumOpen, weg: false, n: ++rolTeller.current });
       return;
     }
     setRol((r) => (r && !r.weg ? { ...r, weg: true } : r));
@@ -274,7 +277,7 @@ export function FeedDesktop(props: FeedDesktopProps) {
         ) : null}
         {rol ? (
           <AlbumRol
-            key={rol.id}
+            key={`album-${rol.n}`}
             beelden={rol.beelden}
             weg={rol.weg}
             klik={(opFoto) => {

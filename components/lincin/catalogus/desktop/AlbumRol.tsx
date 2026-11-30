@@ -84,6 +84,10 @@ export function AlbumRol({
   const rol = useRef<HTMLDivElement>(null);
   /** Het fotootje op de wand: verborgen zolang de kolom hem vasthoudt. */
   const fotootje = useRef<HTMLElement | null>(null);
+  /** Wie het fotootje verbergt: deze kolom, of een nieuwere. */
+  const eigen = useRef(Math.random().toString(36).slice(2));
+  /** De kopie die bij het sluiten terugvliegt, los in de pagina. */
+  const kloonRef = useRef<HTMLImageElement | null>(null);
 
   // Open: de eerste foto vanaf het fotootje op de wand, de rest van onder.
   useLayoutEffect(() => {
@@ -91,7 +95,10 @@ export function AlbumRol({
     const pic = document.querySelector<HTMLElement>('[data-meet="stuk"][aria-current] [data-meet="foto"]');
     fotootje.current = pic;
     const bron = pic?.getBoundingClientRect();
-    if (pic) pic.style.visibility = "hidden";
+    if (pic) {
+      pic.style.visibility = "hidden";
+      pic.dataset.albumrol = eigen.current;
+    }
     if (!r || stil()) return;
     const v = veer();
     r.animate([{ backgroundColor: "transparent" }, { backgroundColor: getComputedStyle(r).backgroundColor }], { duration: 380, easing: "ease-out" });
@@ -122,10 +129,17 @@ export function AlbumRol({
     label?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 200, fill: "backwards" });
     // alleen bij het openen
   }, []);
-  // Weg: het fotootje is er weer, precies waar de foto landde.
+  // Weg: het fotootje is er weer, precies waar de foto landde, en een kopie
+  // die nog onderweg was verdwijnt mee (bij snel wisselen met ← →).
   useEffect(
     () => () => {
-      if (fotootje.current) fotootje.current.style.visibility = "";
+      // Alleen als geen nieuwere kolom hem intussen overnam (snel wisselen met ← →).
+      const pic = fotootje.current;
+      if (pic && pic.dataset.albumrol === eigen.current) {
+        pic.style.visibility = "";
+        delete pic.dataset.albumrol;
+      }
+      kloonRef.current?.remove();
     },
     [],
   );
@@ -159,6 +173,7 @@ export function AlbumRol({
         pointerEvents: "none",
       });
       document.body.appendChild(kloon);
+      kloonRef.current = kloon;
       eerste.style.visibility = "hidden";
       kloon.animate([THUIS, opFotootje(bron, doel)], opties).finished.finally(() => kloon.remove());
     } else eerste?.animate([{ opacity: 1 }, { opacity: 0 }], opties);
