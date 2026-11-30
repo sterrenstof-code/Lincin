@@ -202,6 +202,7 @@ export function FeedDesktopEcht({ startOpen = null, naSluiten }: { startOpen?: s
       vindIkLeuk: !!hart?.mine,
       reacties: c.commentCount,
       fotos: c.media.kind === "foto" ? c.media.uris.length : undefined,
+      beelden: c.media.kind === "foto" && c.media.uris.length > 1 ? c.media.uris.filter((u): u is string => !!u) : undefined,
       eigenPagina: c.kind === "poll" ? () => f.openPost(c) : undefined,
       link: linkVan(c)?.url,
     };

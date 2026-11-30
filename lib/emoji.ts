@@ -430,7 +430,7 @@ export function replaceEmoticons(text: string): string {
  * red_heart zijn allebei ❤️, en anders kostte hij twee van de acht plekken.
  */
 export function emojiSuggestionsFor(query: string): { name: string; emoji: string }[] {
-  if (query.length < 2) return [];
+  if (query.length < 1) return [];
   const q = query.toLowerCase();
   const rank = (name: string) =>
     name === q
@@ -454,4 +454,26 @@ export function emojiSuggestionsFor(query: string): { name: string; emoji: strin
     if (out.length === 8) break;
   }
   return out;
+}
+
+/**
+ * `:` begint overal een emoji (Tom, 30 nov 2026): een `:` aan het begin of na
+ * een spatie toont meteen voorstellen, nog voor er een letter staat. Na
+ * `10:` of in een link niet. Wat erna komt (`:cr`) zoekt.
+ */
+const EMOJI_VRAAG = /(^|\s):([a-z0-9_+\-]*)$/i;
+/** De gangbare, voor een kale `:`. */
+const EERST = ["❤️", "😂", "🥹", "🔥", "👏", "🎉", "😍", "😢"];
+
+/** De voorstellen bij het einde van `text`, of [] als daar geen `:` begint. */
+export function emojiVoorstellen(text: string): { name: string; emoji: string }[] {
+  const m = text.match(EMOJI_VRAAG);
+  if (!m) return [];
+  if (!m[2]) return EERST.map((emoji) => ({ name: EMOJI_SHORTCODES.find((e) => e.emoji === emoji)?.name ?? "", emoji }));
+  return emojiSuggestionsFor(m[2]);
+}
+
+/** `:cr` aan het einde wordt de gekozen emoji, met een spatie erachter. */
+export function zetEmoji(text: string, emoji: string): string {
+  return text.replace(EMOJI_VRAAG, (_m, voor: string) => `${voor}${emoji} `);
 }

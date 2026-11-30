@@ -1,6 +1,6 @@
 import * as Sharing from "expo-sharing";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { emojiSuggestionsFor, replaceEmoticons } from "@/lib/emoji";
+import { emojiVoorstellen, replaceEmoticons, zetEmoji } from "@/lib/emoji";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import {
@@ -974,14 +974,12 @@ export function ChatDetail({
   }
 
   function updateEmojiState(text: string) {
-    const match = text.match(/:([a-z0-9_+\-]{2,})$/i);
-    if (!match) { setEmojiList(null); return; }
-    const results = emojiSuggestionsFor(match[1]);
+    const results = emojiVoorstellen(text);
     setEmojiList(results.length > 0 ? results : null);
   }
 
   function applyEmoji(name: string, emoji: string) {
-    const replaced = draft.replace(/:([a-z0-9_+\-]{2,})$/i, emoji + " ");
+    const replaced = zetEmoji(draft, emoji);
     setDraft(replaced);
     setEmojiList(null);
   }

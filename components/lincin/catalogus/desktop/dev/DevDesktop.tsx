@@ -43,6 +43,8 @@ const STATEN: Record<string, { w: Weergave; open?: string; stand?: Stand; menu?:
   "wand-open": { w: "wand", open: "2" },
   "wand-dicht-donker": { w: "wand", stand: "donker" },
   "wand-open-donker": { w: "wand", open: "2", stand: "donker" },
+  // Een album open: bladeren met ‹ › (stuk 04 heeft drie foto's).
+  "wand-open-album": { w: "wand", open: "4", stand: "donker" },
   "blad-dicht": { w: "blad" },
   "blad-open": { w: "blad", open: "2" },
   "blad-dicht-donker": { w: "blad", stand: "donker" },

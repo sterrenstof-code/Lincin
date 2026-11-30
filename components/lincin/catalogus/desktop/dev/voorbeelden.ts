@@ -80,6 +80,7 @@ export function stukken(): DStuk[] {
     reacties: p.cm.length,
     // Niet in het prototype: een album, om het label met het aantal te tonen.
     fotos: p.id === 4 ? 3 : undefined,
+    beelden: p.id === 4 ? [url(BEELD[p.img]), url(BEELD["prop-koffie.jpg"]), url(BEELD["prop-kat-hero.jpg"])].filter((u): u is string => !!u) : undefined,
   }));
 }
 

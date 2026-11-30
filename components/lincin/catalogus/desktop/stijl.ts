@@ -57,6 +57,11 @@ export const CSS = `
 .cd .pic>.album-strepen{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:1;display:flex;gap:4px;padding:3px 5px;background:rgba(20,18,16,.32)}
 .cd .pic>.album-strepen>span{width:12px;height:3px;background:rgba(255,255,255,.5)}
 .cd .pic>.album-strepen>span.aan{background:#fff}
+/* Door een open album bladeren: een pijl links en rechts op de foto. */
+.cd .pic>.album-pijl{position:absolute;top:50%;z-index:2;width:28px;height:28px;margin-top:-14px;display:flex;align-items:center;justify-content:center;background:rgba(20,18,16,.6);color:#fff;font-size:18px;line-height:1;border:0;cursor:pointer;opacity:.85}
+.cd .pic>.album-pijl:hover{opacity:1;background:rgba(20,18,16,.85)}
+.cd .pic>.album-pijl.links{left:6px}
+.cd .pic>.album-pijl.rechts{right:6px}
 .cd .kleine-acties{display:flex;gap:14px}
 .cd .kleine-acties button{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;min-height:28px}
 .cd .sq{flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#141210;overflow:hidden}
@@ -113,6 +118,10 @@ export const CSS = `
 .cd .gelikt{font-size:13px;text-align:left;padding:2px 0}
 .cd .gelikt b{font-weight:600}
 .cd button.gelikt:hover{text-decoration:underline;text-underline-offset:3px}
+/* Emoji bij ":" boven een invoerveld (EmojiVoorstel). */
+.cd .emojilijst{position:absolute;left:16px;bottom:100%;margin-bottom:4px;z-index:5;min-width:240px;max-height:300px;overflow:auto;background:var(--card);color:var(--k);box-shadow:0 24px 60px rgba(20,18,16,.28);display:flex;flex-direction:column;padding:4px 0}
+.cd .emojilijst button{min-height:38px;padding:0 14px;display:flex;align-items:center;gap:10px;font-size:13px;text-align:left}
+.cd .emojilijst button[aria-selected=true],.cd .emojilijst button:hover{background:var(--g)}
 .cd .field{flex:1;height:44px;border:1px solid var(--k);background:var(--card);padding:0 12px}
 .cd label>.field{flex:none}
 .cd textarea.field{height:auto;min-height:96px;padding:10px 12px;line-height:1.5;resize:vertical;font:inherit;color:inherit;border-radius:0;outline:none}
@@ -163,13 +172,14 @@ export const CSS = `
 .cd .track.live{transition:none}
 .cd .hang{flex:none;display:flex;flex-direction:column;transition:opacity .45s,filter .45s}
 .cd .hang .up{height:58vh;display:flex;flex-direction:column;justify-content:flex-end;gap:10px}
-.cd .hang .pic{transition:transform .3s ${VERLOOP_FOTO},box-shadow .3s}
-.cd .wall:not(.has-open) .hang:hover .pic{transform:translateY(-8px);box-shadow:0 24px 40px rgba(20,18,16,.18)}
+.cd .hang .pic{transition:transform .3s ${VERLOOP_FOTO}}
+/* Geen gloed of schaduw rond de foto (Tom, 30 nov): bij hoveren komt hij alleen iets omhoog. */
+.cd .wall:not(.has-open) .hang:hover .pic{transform:translateY(-8px)}
 .cd .hang .floor{height:2px;background:var(--seam);margin:28px -42px 0}
 .cd .wall.has-open .hang:not([aria-current]){opacity:.14;filter:saturate(.3)}
 .cd .wall.has-open .hang[aria-current]{position:relative;z-index:2}
-.cd .wall.has-open .hang[aria-current] .pic{box-shadow:0 34px 70px rgba(20,18,16,.3);transition:transform .7s ${VERLOOP_FOTO},box-shadow .5s}
-.cd .hang.terug .pic{transition:transform .7s ${VERLOOP_FOTO},box-shadow .5s}
+.cd .wall.has-open .hang[aria-current] .pic{transition:transform .7s ${VERLOOP_FOTO}}
+.cd .hang.terug .pic{transition:transform .7s ${VERLOOP_FOTO}}
 .cd .hang .cap,.cd .hang .floor,.cd .hang .nr{transition:opacity .35s}
 .cd .wall.has-open .hang[aria-current] .cap,.cd .wall.has-open .hang[aria-current] .floor,.cd .wall.has-open .hang[aria-current] .nr{opacity:0}
 /*

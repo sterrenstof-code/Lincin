@@ -4,6 +4,7 @@ import { replaceEmoticons } from "@/lib/emoji";
 import { DRAWER_EMOJI, LIKE } from "@/lib/lincin/likes";
 
 import { Ballon, Hart, Spec, Sq, TekstMetNamen, klikbaar } from "./Delen";
+import { EmojiLijst, useEmojiVoorstel } from "./EmojiVoorstel";
 import type { PaneelInhoud, PaneelNav, PaneelReactie } from "./typen";
 
 /**
@@ -80,6 +81,7 @@ function EigenMenu({ eigen }: { eigen: NonNullable<PaneelInhoud["eigen"]> }) {
 
 export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNav }) {
   const veld = useRef<HTMLInputElement>(null);
+  const emoji = useEmojiVoorstel(p.invoer, p.doe.tekst);
   const bewerken = p.eigen?.bewerken ?? null;
   /** Beeld en naam van wie reageerde: naar zijn profiel, zonder een antwoord te beginnen. */
   const naarProfiel = (c: PaneelInhoud["reacties"][number], inhoud: ReactNode, beeld = false) => {
@@ -219,7 +221,7 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
         </div>
       ) : null}
       <form
-        style={{ height: 64, flex: "none", display: bewerken ? "none" : "flex", alignItems: "center", gap: 8, padding: "0 20px", borderTop: p.antwoordAan ? "2px solid var(--g)" : undefined }}
+        style={{ height: 64, flex: "none", display: bewerken ? "none" : "flex", alignItems: "center", gap: 8, padding: "0 20px", borderTop: p.antwoordAan ? "2px solid var(--g)" : undefined, position: "relative" }}
         onSubmit={(e) => {
           e.preventDefault();
           p.doe.stuur();
@@ -234,7 +236,9 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
           autoComplete="off"
           value={p.invoer}
           onChange={(e) => p.doe.tekst(replaceEmoticons(e.target.value))}
+          onKeyDown={(e) => void emoji.onKeyDown(e)}
         />
+        <EmojiLijst v={emoji} />
         <button className="btn S" type="submit">
           Stuur
         </button>
@@ -444,6 +448,7 @@ function ReactieRij({
 }) {
   const [bewerk, setBewerk] = useState(false);
   const [tekst, setTekst] = useState(c.tekst);
+  const emoji = useEmojiVoorstel(tekst, setTekst);
   const [bezig, setBezig] = useState(false);
   const kanBewerken = !!c.eigen && !!p.doe.bewerkReactie;
   const kanWeg = !!c.magWeg && !!p.doe.verwijderReactie;
@@ -468,7 +473,7 @@ function ReactieRij({
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
         {bewerk ? (
           <form
-            style={{ display: "flex", flexDirection: "column", gap: 6 }}
+            style={{ display: "flex", flexDirection: "column", gap: 6, position: "relative" }}
             onSubmit={(e) => {
               e.preventDefault();
               void bewaar();
@@ -481,12 +486,14 @@ function ReactieRij({
               value={tekst}
               onChange={(e) => setTekst(replaceEmoticons(e.target.value))}
               onKeyDown={(e) => {
+                if (emoji.onKeyDown(e)) return;
                 if (e.key !== "Escape") return;
                 e.stopPropagation();
                 setTekst(c.tekst);
                 setBewerk(false);
               }}
             />
+            <EmojiLijst v={emoji} />
             <span className="cm-meta">
               <button type="submit" disabled={bezig}>
                 {bezig ? "Bewaren…" : "Bewaar"}

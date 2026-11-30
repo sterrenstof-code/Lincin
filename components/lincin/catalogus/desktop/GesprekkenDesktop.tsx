@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { replaceEmoticons } from "@/lib/emoji";
 
+import { EmojiLijst, useEmojiVoorstel } from "./EmojiVoorstel";
 import { Pic, Spec, Sq, klikbaar } from "./Delen";
 
 /**
@@ -185,15 +186,17 @@ export function Berichten({ children }: { children: ReactNode }) {
 
 /** Het invoerveld onder een vast gesprek. */
 export function BerichtInvoer({ aan, waarde, tekst, stuur }: { aan: string; waarde: string; tekst: (v: string) => void; stuur: () => void }) {
+  const emoji = useEmojiVoorstel(waarde, tekst);
   return (
     <form
-      style={{ height: 72, flex: "none", display: "flex", alignItems: "center", gap: 8, padding: "0 16px", background: "var(--card)" }}
+      style={{ height: 72, flex: "none", display: "flex", alignItems: "center", gap: 8, padding: "0 16px", background: "var(--card)", position: "relative" }}
       onSubmit={(e) => {
         e.preventDefault();
         stuur();
       }}
     >
-      <input className="field" style={{ height: 48 }} aria-label="Schrijf een bericht" placeholder={`Schrijf een bericht aan ${aan}`} autoComplete="off" value={waarde} onChange={(e) => tekst(replaceEmoticons(e.target.value))} />
+      <input className="field" style={{ height: 48 }} aria-label="Schrijf een bericht" placeholder={`Schrijf een bericht aan ${aan}`} autoComplete="off" value={waarde} onChange={(e) => tekst(replaceEmoticons(e.target.value))} onKeyDown={(e) => void emoji.onKeyDown(e)} />
+      <EmojiLijst v={emoji} />
       <button className="btn S" style={{ height: 48 }} type="submit">
         Stuur
       </button>

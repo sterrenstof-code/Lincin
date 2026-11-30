@@ -130,6 +130,7 @@ export function Wand({
                   b={s.b * f}
                   h={s.h * f}
                   meet="foto"
+                  blader={isOpen}
                   picRef={(el) => {
                     if (el) fotos.current.set(s.id, el);
                     else fotos.current.delete(s.id);

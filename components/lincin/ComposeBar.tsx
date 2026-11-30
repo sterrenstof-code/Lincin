@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-na
 
 import { color, line, useThemeSpec } from "@/lib/design/theme";
 import { lincinType, sans, serif } from "@/lib/design/type";
-import { emojiSuggestionsFor, replaceEmoticons } from "@/lib/emoji";
+import { emojiVoorstellen, replaceEmoticons, zetEmoji } from "@/lib/emoji";
 import { useT } from "@/lib/i18n";
 
 import { EmojiPicker } from "./EmojiPicker";
@@ -27,7 +27,6 @@ const MAG_BAR = 64;
 const EMOJI = ["🔥", "❤️", "😂", "😮", "🥹", "👏", "🌊", "🌅", "☕", "🛶", "🎧", "✨"];
 
 /** `:naam` aan het eind van wat je typt: dat is een emoji die je zoekt. */
-const EMOJI_QUERY = /:([a-z0-9_+\-]{2,})$/i;
 
 /**
  * Emoji-suggesties bij het typen, zoals in een gesprek.
@@ -39,9 +38,8 @@ const EMOJI_QUERY = /:([a-z0-9_+\-]{2,})$/i;
  * tekst, niet bewaard: wat je typt ís de toestand.
  */
 export function useEmojiSuggest(value: string, onChange: (v: string) => void) {
-  const match = value.match(EMOJI_QUERY);
-  const list = match ? emojiSuggestionsFor(match[1]) : [];
-  const apply = (emoji: string) => onChange(value.replace(EMOJI_QUERY, emoji + " "));
+  const list = emojiVoorstellen(value);
+  const apply = (emoji: string) => onChange(zetEmoji(value, emoji));
   const onChangeText = (text: string) => onChange(replaceEmoticons(text));
   // Op web: Tab neemt de eerste suggestie, zoals in een gesprek.
   const onKeyPress = (e: { nativeEvent: { key: string }; preventDefault?: () => void }) => {
