@@ -57,11 +57,6 @@ export const CSS = `
 .cd .pic>.album-strepen{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:1;display:flex;gap:4px;padding:3px 5px;background:rgba(20,18,16,.32)}
 .cd .pic>.album-strepen>span{width:12px;height:3px;background:rgba(255,255,255,.5)}
 .cd .pic>.album-strepen>span.aan{background:#fff}
-/* Door een open album bladeren: een pijl links en rechts op de foto. */
-.cd .pic>.album-pijl{position:absolute;top:50%;z-index:2;width:28px;height:28px;margin-top:-14px;display:flex;align-items:center;justify-content:center;background:rgba(20,18,16,.6);color:#fff;font-size:18px;line-height:1;border:0;cursor:pointer;opacity:.85}
-.cd .pic>.album-pijl:hover{opacity:1;background:rgba(20,18,16,.85)}
-.cd .pic>.album-pijl.links{left:6px}
-.cd .pic>.album-pijl.rechts{right:6px}
 .cd .kleine-acties{display:flex;gap:14px}
 .cd .kleine-acties button{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;min-height:28px}
 .cd .sq{flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#141210;overflow:hidden}
@@ -179,6 +174,16 @@ export const CSS = `
 .cd .wall.has-open .hang:not([aria-current]){opacity:.14;filter:saturate(.3)}
 .cd .wall.has-open .hang[aria-current]{position:relative;z-index:2}
 .cd .wall.has-open .hang[aria-current] .pic{transition:transform .7s ${VERLOOP_FOTO}}
+/*
+ * Een open album op de wand: alle foto's onder elkaar, zoals op de bijdragepagina,
+ * met ±120 px van de volgende onderaan. De kolom ligt boven de laag die sluit
+ * (z 39) en komt op zodra de foto in het midden staat; de foto op de wand gaat dan weg.
+ */
+.cd .albumrol{position:fixed;left:0;top:74px;bottom:0;right:${PANEEL}px;z-index:40;overflow:auto;background:var(--g);padding:48px 48px 64px;display:flex;flex-direction:column;align-items:center;gap:32px;animation:cd-in .35s .55s both}
+.cd .albumrol>img{max-width:100%;max-height:calc(100vh - 74px - 48px - 32px - 120px);object-fit:contain;flex:none;cursor:zoom-in}
+.cd .albumrol>.S{align-self:flex-start;margin:-28px 0 -12px}
+.cd:has(.albumrol) .wall.has-open .hang[aria-current] .pic{opacity:0;transition:transform .7s ${VERLOOP_FOTO},opacity .25s .6s}
+@keyframes cd-in{from{opacity:0}to{opacity:1}}
 .cd .hang.terug .pic{transition:transform .7s ${VERLOOP_FOTO}}
 .cd .hang .cap,.cd .hang .floor,.cd .hang .nr{transition:opacity .35s}
 .cd .wall.has-open .hang[aria-current] .cap,.cd .wall.has-open .hang[aria-current] .floor,.cd .wall.has-open .hang[aria-current] .nr{opacity:0}

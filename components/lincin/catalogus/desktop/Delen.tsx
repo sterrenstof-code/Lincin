@@ -27,48 +27,20 @@ export function Pic({
   style,
   meet,
   picRef,
-  blader = false,
 }: {
-  stuk: Pick<DStuk, "beeld" | "voorwerp"> & { fotos?: number; beelden?: string[] };
+  stuk: Pick<DStuk, "beeld" | "voorwerp"> & { fotos?: number };
   b: number;
   h: number;
   style?: CSSProperties;
   meet?: string;
   picRef?: (el: HTMLSpanElement | null) => void;
-  /**
-   * Het stuk is open: door de foto's van een album bladeren met ‹ ›, zoals
-   * de bijdragepagina ze allemaal toont. Elke foto past dan in het vak.
-   */
-  blader?: boolean;
 }) {
   const v = stuk.voorwerp;
   const album = !!stuk.fotos && stuk.fotos > 1;
-  const beelden = blader && stuk.beelden && stuk.beelden.length > 1 ? stuk.beelden : null;
-  const [nu, setNu] = useState(0);
-  // Dicht is weer de eerste foto.
-  useEffect(() => {
-    if (!blader) setNu(0);
-  }, [blader]);
-  const ga = (d: number) => (e: { preventDefault: () => void; stopPropagation: () => void }) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (beelden) setNu((i) => (i + d + beelden.length) % beelden.length);
-  };
-  const src = beelden ? beelden[nu] : stuk.beeld;
   return (
     <span ref={picRef} className={album ? "pic stapel" : "pic"} data-meet={meet} style={{ width: b, height: h, ...style }}>
-      {src ? <img src={src} alt="" draggable={false} style={beelden ? { objectFit: "contain" } : undefined} /> : null}
-      {album ? <AlbumTeken n={stuk.fotos!} nu={beelden ? nu : 0} klein={b < 120} /> : null}
-      {beelden ? (
-        <>
-          <button className="album-pijl links" aria-label="Vorige foto" onClick={ga(-1)} onKeyDown={(e) => e.stopPropagation()}>
-            ‹
-          </button>
-          <button className="album-pijl rechts" aria-label="Volgende foto" onClick={ga(1)} onKeyDown={(e) => e.stopPropagation()}>
-            ›
-          </button>
-        </>
-      ) : null}
+      {stuk.beeld ? <img src={stuk.beeld} alt="" draggable={false} /> : null}
+      {album ? <AlbumTeken n={stuk.fotos!} klein={b < 120} /> : null}
       {!stuk.beeld && v ? (
         <span className="ding" style={{ width: v.b, height: v.h, transform: `scale(${Math.min(b / v.b, h / v.h)})` }}>
           {v.node}
@@ -212,7 +184,7 @@ export function TekstMetNamen({ tekst, profiel }: { tekst: string; profiel?: (ge
  * twee randen erachter), rechtsboven "1 / 4" op een donker blokje, en
  * onderaan een streepje per foto, het eerste wit — zoals een carrousel.
  */
-export function AlbumTeken({ n, nu = 0, klein = false }: { n: number; /** De foto die je ziet, vanaf 0. */ nu?: number; klein?: boolean }) {
+export function AlbumTeken({ n, klein = false }: { n: number; klein?: boolean }) {
   // Op een klein beeld alleen het blokje; de strepen zouden de foto vullen.
   const strepen = klein ? 0 : Math.min(n, 10);
   return (
@@ -222,12 +194,12 @@ export function AlbumTeken({ n, nu = 0, klein = false }: { n: number; /** De fot
           <rect x="0.7" y="3.7" width="8.6" height="8.6" />
           <path d="M3.7 3.7V.7h8.6v8.6H9.3" />
         </svg>
-        {nu + 1} / {n}
+        1 / {n}
       </span>
       {strepen ? (
         <span className="album-strepen" aria-hidden="true">
           {Array.from({ length: strepen }, (_, i) => (
-            <span key={i} className={i === Math.min(nu, strepen - 1) ? "aan" : undefined} />
+            <span key={i} className={i === 0 ? "aan" : undefined} />
           ))}
         </span>
       ) : null}

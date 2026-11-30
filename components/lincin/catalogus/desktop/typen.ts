@@ -27,7 +27,7 @@ export type DStuk = {
   h: number;
   /** Een album: hoeveel foto's (het label op de foto). */
   fotos?: number;
-  /** De foto's van een album, om erdoor te bladeren als het stuk open is. */
+  /** De foto's van een album: open op de wand staan ze onder elkaar, zoals op de bijdragepagina. */
   beelden?: string[];
   /** Een stuk zonder foto: het voorwerp van mobiel, op zijn eigen maat. */
   voorwerp?: { node: ReactNode; b: number; h: number };

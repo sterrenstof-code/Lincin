@@ -73,7 +73,6 @@ export function FeedDesktop(props: FeedDesktopProps) {
   const [zweef, setZweef] = useState<string | null>(null);
   const [fris, setFris] = useState(false);
   const [opFoto, setOpFoto] = useState(false);
-  const [opPijl, setOpPijl] = useState(false);
   const schuif = useRef<((d: number) => void) | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const naSluiten = useRef(props.naSluiten);
@@ -138,18 +137,11 @@ export function FeedDesktop(props: FeedDesktopProps) {
 
   const wand = weergave === "wand" || weergave === "blad";
   const openLink = open ? stukken.find((s) => s.id === open)?.link : undefined;
-
   /**
-   * Een pijl van een open album (‹ › op de foto, Pic) onder dit punt? De laag
-   * hieronder ligt over de foto, dus geeft zij de klik door.
+   * Een open album op de wand: al zijn foto's onder elkaar, zoals op de
+   * bijdragepagina (de volgende piept onderaan), in plaats van alleen de eerste.
    */
-  const pijlOnder = (x: number, y: number): HTMLButtonElement | null => {
-    for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-meet="stuk"][aria-current] .album-pijl'))) {
-      const r = b.getBoundingClientRect();
-      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return b;
-    }
-    return null;
-  };
+  const albumOpen = open && weergave === "wand" ? (stukken.find((s) => s.id === open)?.beelden ?? null) : null;
 
   /** Ligt dit punt op de foto van het open stuk? */
   const fotoOnder = (x: number, y: number) => {
@@ -252,24 +244,36 @@ export function FeedDesktop(props: FeedDesktopProps) {
         {pagina}
         {open ? (
           <button
-            className={opPijl ? "scrim oplink" : opFoto ? (openLink ? "scrim oplink" : "scrim opfoto") : "scrim"}
+            className={opFoto ? (openLink ? "scrim oplink" : "scrim opfoto") : "scrim"}
             aria-label="Sluit de bijdrage"
             // De laag ligt over alles links van het paneel. Op de open foto
             // gaat een klik naar de bijdrage; ernaast sluit hij.
             // Een link of een nummer gaat naar zijn adres.
-            onMouseMove={(e) => {
-              setOpPijl(!!pijlOnder(e.clientX, e.clientY));
-              setOpFoto((!!props.naarPagina || !!openLink) && fotoOnder(e.clientX, e.clientY));
-            }}
+            onMouseMove={(e) => setOpFoto((!!props.naarPagina || !!openLink) && fotoOnder(e.clientX, e.clientY))}
             onClick={(e) => {
-              const pijl = pijlOnder(e.clientX, e.clientY);
-              if (pijl) pijl.click();
-              else if (openLink && fotoOnder(e.clientX, e.clientY)) window.open(openLink, "_blank", "noopener,noreferrer");
+              if (openLink && fotoOnder(e.clientX, e.clientY)) window.open(openLink, "_blank", "noopener,noreferrer");
               else if (props.naarPagina && fotoOnder(e.clientX, e.clientY)) props.naarPagina(open);
               else sluit();
             }}
             data-meet="scrim"
           />
+        ) : null}
+        {albumOpen ? (
+          <div
+            className="albumrol"
+            aria-label={`Album, ${albumOpen.length} foto's`}
+            // Naast een foto sluit een klik, zoals de laag eronder; op een foto opent de bijdrage.
+            onClick={(e) => {
+              if ((e.target as HTMLElement).tagName === "IMG" && props.naarPagina) props.naarPagina(open!);
+              else if ((e.target as HTMLElement).tagName !== "IMG") sluit();
+            }}
+            data-meet="albumrol"
+          >
+            <span className="S dim">{albumOpen.length} foto&apos;s</span>
+            {albumOpen.map((f, i) => (
+              <img key={i} src={f} alt="" draggable={false} data-meet="album-foto" />
+            ))}
+          </div>
         ) : null}
         {open && stukken.length > 1 ? <Pijlen vorige={() => stap(-1)} volgende={() => stap(1)} /> : null}
         {paneelStuk && paneelNav ? (
