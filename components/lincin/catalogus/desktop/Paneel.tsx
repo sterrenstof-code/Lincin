@@ -11,7 +11,8 @@ import type { PaneelInhoud, PaneelNav, PaneelReactie } from "./typen";
  * Het paneel van een geopend stuk (briefing §4), in alle vier de weergaven
  * hetzelfde, in de lade van de feed en op de bijdragepagina. Drie delen
  * (interacties, nov 2026; Instagram als voorbeeld): bovenaan het kaartje
- * (plaat, wie, soort) met sluiten en de titel met datum en aantal reacties;
+ * (plaat, wie, soort) met sluiten en de titel over de volle breedte, met
+ * één regel eronder (datum · aantal reacties);
  * in het midden de reacties, met antwoorden ingeklapt per draad; onderaan
  * alles wat je kunt doen: hartje, ballon, "Bericht aan …", "Geliked door …"
  * en het invoerveld. Het beeld staat er niet in: dat ligt groot links.
@@ -147,30 +148,26 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
           ) : null}
         </span>
       </div>
-      <div style={{ flex: "none", padding: "18px 20px 16px", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, borderBottom: "2px solid var(--g)" }} data-meet="paneel-titel">
+      <div style={{ flex: "none", padding: "22px 20px 18px", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 14, borderBottom: "2px solid var(--g)" }} data-meet="paneel-titel">
         {p.link ? (
-          <a className="T naarpagina" style={{ fontSize: 46, minWidth: 0, overflowWrap: "anywhere" }} href={p.link.url} target="_blank" rel="noopener noreferrer" aria-label={`${p.titel}: open ${p.link.site}`} data-meet="paneel-titellink">
+          <a className="T naarpagina" style={{ fontSize: 40, maxWidth: "100%", overflowWrap: "anywhere", textWrap: "balance" }} href={p.link.url} target="_blank" rel="noopener noreferrer" aria-label={`${p.titel}: open ${p.link.site}`} data-meet="paneel-titellink">
             {p.titel}
             <span aria-hidden="true" style={{ fontSize: ".6em", marginLeft: ".2em" }}>
               ↗
             </span>
           </a>
         ) : nav.pagina ? (
-          <a className="T naarpagina" style={{ fontSize: 46, minWidth: 0, overflowWrap: "anywhere" }} href="#" {...klikbaar(nav.pagina)} role="link" aria-label={`${p.titel}: open de bijdrage`} data-meet="naarpagina">
+          <a className="T naarpagina" style={{ fontSize: 40, maxWidth: "100%", overflowWrap: "anywhere", textWrap: "balance" }} href="#" {...klikbaar(nav.pagina)} role="link" aria-label={`${p.titel}: open de bijdrage`} data-meet="naarpagina">
             {p.titel}
           </a>
         ) : (
-          <span className="T" style={{ fontSize: 46, minWidth: 0, overflowWrap: "anywhere" }}>
+          <span className="T" style={{ fontSize: 40, maxWidth: "100%", overflowWrap: "anywhere", textWrap: "balance" }}>
             {p.titel}
           </span>
         )}
-        <span style={{ width: 150, flex: "none" }}>
-          <Spec
-            rijen={[
-              ["Datum", p.datum],
-              ["Reacties", p.aantalReacties],
-            ]}
-          />
+        {/* Eén rustige regel onder de titel; de datum alleen als het kaartje hem niet al toont. */}
+        <span className="S dim" data-meet="paneel-regel">
+          {[nav.kop ? null : p.datum, p.aantalReacties === 1 ? "1 reactie" : `${p.aantalReacties} reacties`].filter(Boolean).join(" · ")}
         </span>
       </div>
       <div className="scroll" style={{ flex: 1 }} data-meet="paneel-draad">
