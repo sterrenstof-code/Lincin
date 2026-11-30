@@ -12,7 +12,7 @@ import { usePrefs } from "@/lib/lincin/prefs";
 import type { CardPost } from "@/lib/lincin/model";
 import { safeHttpUrl } from "@/lib/safe-url";
 
-import { CardVoorwerp, datumVan, soortVan, titelVan } from "../kaart";
+import { CardVoorwerp, datumVan, soortVan, titelVan, voorwerpMaat } from "../kaart";
 import { useCatNav } from "../nav";
 import { vandaag } from "../schermen/FeedCatalogus";
 import { useBijdrage } from "../schermen/useBijdrage";
@@ -184,8 +184,7 @@ export function FeedDesktopEcht({ startOpen = null, naSluiten }: { startOpen?: s
     const h = HOOGTES[i % HOOGTES.length];
     const r = beeld ? (verh.get(beeld) ?? 0.8) : 0;
     const hart = f.reactions.grouped(c.id).find((g) => g.emoji === LIKE);
-    const kleur = c.media.kind === "kleur";
-    const ding = beeld ? undefined : { node: <CardVoorwerp card={c} plek="bijdrage" />, b: kleur ? 290 : 260, h: kleur ? 370 : 312 };
+    const ding = beeld ? undefined : { node: <CardVoorwerp card={c} plek="bijdrage" />, ...voorwerpMaat(c) };
     return {
       id: c.id,
       nr: String(i + 1).padStart(2, "0"),
@@ -378,8 +377,7 @@ export function BijdragePaginaEcht({ id }: { id: string }) {
     else if (m.kind === "tekst")
       stuk = { soort: "tekst", tekst: m.text || card.body || card.title, titel: card.title, regel: `${soortVan(card)} · ${b.naam} · ${datumVan(card)}` };
     else {
-      const kleur = m.kind === "kleur";
-      stuk = { soort: "voorwerp", node: <CardVoorwerp card={card} plek="bijdrage" />, b: kleur ? 290 : 260, h: kleur ? 370 : 312, link: linkVan(card)?.url };
+      stuk = { soort: "voorwerp", node: <CardVoorwerp card={card} plek="bijdrage" />, ...voorwerpMaat(card), link: linkVan(card)?.url };
     }
   }
   // Bij een tekst staat de tekst al links; anders bijschrift en tekst onder het stuk.
@@ -506,8 +504,7 @@ function useMijnStukken(alle: CardPost[]): JijStuk[] {
   const verh = useVerhoudingen(uris);
   return kaarten.map((c, i) => {
     const beeld = beeldVan(c);
-    const kleur = c.media.kind === "kleur";
-    const ding = beeld ? undefined : { node: <CardVoorwerp card={c} plek="bijdrage" />, b: kleur ? 290 : 260, h: kleur ? 370 : 312 };
+    const ding = beeld ? undefined : { node: <CardVoorwerp card={c} plek="bijdrage" />, ...voorwerpMaat(c) };
     const r = beeld ? (verh.get(beeld) ?? 0.8) : 0;
     return {
       id: c.id,

@@ -33,6 +33,19 @@ const BLAD: Record<Plek, Maat | undefined> = {
   bijdrageActief: { b: 240, h: 288 },
 };
 
+/** Een link zonder afbeelding heeft niets om te tonen dan zijn titel: een lage kaart (Tom, 30 nov). */
+function kaleLink(card: CardPost): boolean {
+  return card.media.kind === "link" && !card.media.image;
+}
+const KALE_LINK = 0.45;
+
+/** De maat van het voorwerp van een bijdrage zonder foto, op de wand en de bijdragepagina. */
+export function voorwerpMaat(card: CardPost): Maat {
+  if (card.media.kind === "kleur") return FOTO.bijdrage;
+  const b = BLAD.bijdrage!;
+  return kaleLink(card) ? { b: b.b, h: Math.round(b.h * KALE_LINK) } : b;
+}
+
 export function CardVoorwerp({ card, plek }: { card: CardPost; plek: Plek }) {
   const m = card.media;
   const foto = FOTO[plek];
@@ -58,7 +71,7 @@ export function CardVoorwerp({ card, plek }: { card: CardPost; plek: Plek }) {
     case "kleur":
       return <KleurVlak hex={m.hex} b={foto.b} h={foto.h} />;
     case "link":
-      return <LinkBlad beeld={m.image} titel={m.title || m.site} maat={blad} />;
+      return <LinkBlad beeld={m.image} titel={m.title || m.site} maat={blad && kaleLink(card) ? { b: blad.b, h: Math.round(blad.h * KALE_LINK) } : blad} />;
     case "plek":
       return <PlekKaart b={blad?.b ?? 150} h={blad?.h ?? 168} />;
     case "spraak":
