@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { replaceEmoticons } from "@/lib/emoji";
 import { DRAWER_EMOJI, LIKE } from "@/lib/lincin/likes";
@@ -8,17 +8,19 @@ import type { PaneelInhoud, PaneelNav, PaneelReactie } from "./typen";
 
 /**
  * Het paneel van een geopend stuk (briefing §4), in alle vier de weergaven
- * hetzelfde. Van boven naar beneden: het kaartje (plaat, wie, soort) met
- * sluiten en ← →, de titel met datum en aantal reacties, hartje en reacties
- * met "Bericht aan …", de draad, het invoerveld. Het beeld staat er niet in:
- * dat ligt groot links.
+ * hetzelfde, in de lade van de feed en op de bijdragepagina. Drie delen
+ * (interacties, nov 2026; Instagram als voorbeeld): bovenaan het kaartje
+ * (plaat, wie, soort) met sluiten en de titel met datum en aantal reacties;
+ * in het midden de reacties, met antwoorden ingeklapt per draad; onderaan
+ * alles wat je kunt doen: hartje, ballon, "Bericht aan …", "Geliked door …"
+ * en het invoerveld. Het beeld staat er niet in: dat ligt groot links.
  *
  * De inhoud komt van de bijdragepagina (`useBijdrage`); `nav` is van de feed.
  * Het paneel beweegt als één vlak (`.drawer` in FeedDesktop): de blokken
  * hierin hebben geen eigen overgang.
  *
- * Een klik op een reactie maakt er een antwoord van; dan staat boven het
- * invoerveld "Antwoord aan …" met een kruisje.
+ * "Antwoord" onder een reactie opent haar draad en maakt van je tekst een
+ * antwoord; dan staat boven het invoerveld "Antwoord aan …" met een kruisje.
  */
 /**
  * ⋯ bij je eigen bijdrage: bewerken en verwijderen. Esc en een klik buiten
@@ -103,6 +105,24 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
   useEffect(() => {
     if (p.antwoordAan) veld.current?.focus();
   }, [p.antwoordAan]);
+  // Een reactie met de antwoorden die erop volgen is één draad; de antwoorden
+  // staan dicht tot je ze opent of zelf antwoordt.
+  const draden = useMemo(() => {
+    const uit: { hoofd: PaneelReactie; antwoorden: PaneelReactie[] }[] = [];
+    for (const c of p.reacties) {
+      if (c.antwoord && uit.length) uit[uit.length - 1].antwoorden.push(c);
+      else uit.push({ hoofd: c, antwoorden: [] });
+    }
+    return uit;
+  }, [p.reacties]);
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const zet = (id: string, aan: boolean) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (aan) n.add(id);
+      else n.delete(id);
+      return n;
+    });
 
   return (
     <div className="panel" data-meet="paneel">
@@ -125,7 +145,7 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
           ) : null}
         </span>
       </div>
-      <div style={{ flex: "none", padding: "18px 20px 8px", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }} data-meet="paneel-titel">
+      <div style={{ flex: "none", padding: "18px 20px 16px", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, borderBottom: "2px solid var(--g)" }} data-meet="paneel-titel">
         {p.link ? (
           <a className="T naarpagina" style={{ fontSize: 46, minWidth: 0, overflowWrap: "anywhere" }} href={p.link.url} target="_blank" rel="noopener noreferrer" aria-label={`${p.titel}: open ${p.link.site}`} data-meet="paneel-titellink">
             {p.titel}
@@ -151,20 +171,6 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
           />
         </span>
       </div>
-      <div style={{ minHeight: 48, flex: "none", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, padding: "4px 12px", borderBottom: "2px solid var(--g)", position: "relative" }} data-meet="paneel-acties">
-        <Interacties p={p} reageer={() => veld.current?.focus()} />
-        <span style={{ flex: 1 }} />
-        {p.link ? (
-          <a className="S link" style={{ padding: "0 8px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} href={p.link.url} target="_blank" rel="noopener noreferrer" data-meet="paneel-link">
-            {p.link.site} ↗
-          </a>
-        ) : null}
-        {p.berichtAan ? (
-          <a className="S link" style={{ padding: "0 8px" }} role="button" tabIndex={0} onClick={p.doe.bericht} onKeyDown={(e) => e.key === "Enter" && p.doe.bericht()}>
-            Bericht aan {p.berichtAan}
-          </a>
-        ) : null}
-      </div>
       <div className="scroll" style={{ flex: 1 }} data-meet="paneel-draad">
         {bewerken ? (
           <div className="bewerk" data-meet="bewerk">
@@ -174,7 +180,25 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
             {bewerken}
           </div>
         ) : p.reacties.length ? (
-          p.reacties.map((c) => <ReactieRij key={c.id} c={c} p={p} naarProfiel={naarProfiel} />)
+          draden.map(({ hoofd, antwoorden }) => {
+            const n = antwoorden.length;
+            const aan = open.has(hoofd.id);
+            const antwoord = (id: string) => {
+              zet(hoofd.id, true);
+              p.doe.antwoord(id);
+            };
+            return (
+              <Fragment key={hoofd.id}>
+                <ReactieRij c={hoofd} p={p} naarProfiel={naarProfiel} antwoord={antwoord} />
+                {n ? (
+                  <button className="cm-draad" aria-expanded={aan} onClick={() => zet(hoofd.id, !aan)} data-meet="draad-knop">
+                    {aan ? "Antwoorden verbergen" : n === 1 ? "1 antwoord bekijken" : `${n} antwoorden bekijken`}
+                  </button>
+                ) : null}
+                {aan ? antwoorden.map((a) => <ReactieRij key={a.id} c={a} p={p} naarProfiel={naarProfiel} antwoord={antwoord} />) : null}
+              </Fragment>
+            );
+          })
         ) : (
           <div className="S dim" style={{ padding: "18px 20px" }}>
             Nog geen reacties
@@ -182,6 +206,7 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
         )}
         {p.meer}
       </div>
+      {bewerken ? null : <Interacties p={p} reageer={() => veld.current?.focus()} />}
       {p.antwoordAan && !bewerken ? (
         <div className="S" style={{ height: 36, flex: "none", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 8px 0 20px", borderTop: "2px solid var(--g)" }}>
           <span>
@@ -194,7 +219,7 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
         </div>
       ) : null}
       <form
-        style={{ height: 64, flex: "none", display: bewerken ? "none" : "flex", alignItems: "center", gap: 8, padding: "0 20px", borderTop: "2px solid var(--g)" }}
+        style={{ height: 64, flex: "none", display: bewerken ? "none" : "flex", alignItems: "center", gap: 8, padding: "0 20px", borderTop: p.antwoordAan ? "2px solid var(--g)" : undefined }}
         onSubmit={(e) => {
           e.preventDefault();
           p.doe.stuur();
@@ -249,85 +274,154 @@ function namen(wie: string[] | undefined): string | undefined {
 }
 
 /**
- * Wat je met een bijdrage doet: het hartje, de andere emoji uit de lade,
- * en de reacties. Elke emoji die iemand gaf staat als blokje met zijn
- * aantal; een klik zet de jouwe aan of uit, hoveren zegt wie. Een klik op
- * het aantal naast het hartje toont iedereen die reageerde, met wat.
+ * Wat je met een bijdrage doet, onderaan boven het invoerveld (zoals op
+ * Instagram): het hartje, de ballon en "Bericht aan …", met daaronder
+ * "Geliked door … en N anderen". Een klik op het hartje geeft een hartje.
+ * Blijf je erop hangen (of houd je het vast, of pijl omhoog), dan komt de
+ * rij van zes emoji. Je geeft er één: een andere kiezen vervangt de vorige,
+ * dezelfde nog eens haalt hem weg; het hartje toont dan jouw emoji. De regel
+ * eronder opent de lijst van wie reageerde, met wat.
  */
 function Interacties({ p, reageer }: { p: PaneelInhoud; reageer: () => void }) {
   const [kies, setKies] = useState(false);
   const [lijst, setLijst] = useState(false);
   const kiesRef = useSluit(kies, () => setKies(false));
   const lijstRef = useSluit(lijst, () => setLijst(false));
-  const emoji = p.emoji ?? [];
+  const wacht = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Vastgehouden op een aanraakscherm: de klik die volgt is geen hartje. */
+  const lang = useRef(false);
+  const straks = (doe: () => void, ms: number) => {
+    if (wacht.current) clearTimeout(wacht.current);
+    wacht.current = setTimeout(doe, ms);
+  };
+  const stop = () => {
+    if (wacht.current) clearTimeout(wacht.current);
+    wacht.current = null;
+  };
+  useEffect(() => stop, []);
   const geef = p.doe.emoji;
+  const mijn = p.mijnEmoji ?? (p.vindIkLeuk ? LIKE : null);
+  const wie = p.reageerders ?? [];
+  const rest = wie.length - 1;
   return (
-    <>
-      <button className="act" aria-pressed={p.vindIkLeuk} aria-label="Vind ik leuk" title={namen(p.hartjeVan)} onClick={p.doe.leuk} style={{ paddingRight: 2 }}>
-        <Hart aan={p.vindIkLeuk} maat={24} />
-      </button>
-      <span ref={lijstRef} style={{ display: "flex" }}>
-        <button className="act" style={{ paddingLeft: 2, minWidth: 0 }} aria-label={`${p.hartjes} reageerden: toon wie`} aria-expanded={lijst} disabled={!p.reageerders?.length} onClick={() => setLijst((o) => !o)}>
-          {p.hartjes}
-        </button>
-        {lijst && p.reageerders?.length ? (
-          <span className="wielijst" role="dialog" aria-label="Wie reageerde">
-            <span className="S dim" style={{ padding: "10px 16px 4px" }}>
-              Wie reageerde
-            </span>
-            {p.reageerders.map((r, i) => (
-              <a
-                key={i}
-                className="wie"
-                {...(r.gebruiker && p.doe.profiel ? klikbaar(() => p.doe.profiel!(r.gebruiker!)) : {})}
-              >
-                <Sq kleur={r.linc.kleur} initiaal={r.linc.initiaal} beeld={r.linc.beeld} maat={28} />
-                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600, fontSize: 14 }}>{r.naam}</span>
-                <span style={{ fontSize: 18, letterSpacing: 2 }}>{r.emoji.join("")}</span>
-              </a>
-            ))}
-          </span>
-        ) : null}
-      </span>
-      <button className="act" aria-label="Reacties" onClick={reageer}>
-        <Ballon maat={24} />
-        {p.aantalReacties}
-      </button>
-      {emoji.map((e) => (
-        <button key={e.emoji} className="emo" aria-pressed={e.mijn} title={namen(e.wie)} aria-label={`${e.emoji} ${e.aantal}: ${namen(e.wie)}`} onClick={() => geef?.(e.emoji)} disabled={!geef}>
-          <span style={{ fontSize: 16 }}>{e.emoji}</span>
-          {e.aantal}
-        </button>
-      ))}
-      {geef ? (
-        <span ref={kiesRef} style={{ display: "flex" }}>
-          <button className="emo" aria-label="Reageer met een emoji" aria-expanded={kies} title="Reageer met een emoji" onClick={() => setKies((o) => !o)}>
-            <span style={{ fontSize: 16 }}>☺</span>+
+    <div style={{ flex: "none", borderTop: "2px solid var(--g)" }} data-meet="paneel-acties">
+      <div style={{ minHeight: 48, display: "flex", alignItems: "center", gap: 2, padding: "4px 12px 0" }}>
+        <span
+          ref={kiesRef}
+          style={{ display: "flex", position: "relative" }}
+          onMouseEnter={geef ? () => straks(() => setKies(true), 350) : undefined}
+          onMouseLeave={geef ? () => straks(() => setKies(false), 250) : undefined}
+        >
+          <button
+            className="act"
+            aria-pressed={!!mijn}
+            aria-label={mijn && mijn !== LIKE ? `Jouw reactie: ${mijn}. Klik om terug te nemen` : "Vind ik leuk"}
+            aria-haspopup={geef ? "menu" : undefined}
+            aria-expanded={geef ? kies : undefined}
+            title={namen(p.hartjeVan)}
+            onClick={() => {
+              if (lang.current) return void (lang.current = false);
+              stop();
+              setKies(false);
+              p.doe.leuk();
+            }}
+            onPointerDown={(e) => {
+              if (!geef || e.pointerType === "mouse") return;
+              lang.current = false;
+              straks(() => {
+                lang.current = true;
+                setKies(true);
+              }, 450);
+            }}
+            onPointerUp={(e) => {
+              if (e.pointerType !== "mouse" && !lang.current) stop();
+            }}
+            onPointerCancel={stop}
+            onContextMenu={(e) => {
+              if (lang.current) e.preventDefault();
+            }}
+            onKeyDown={(e) => {
+              if (!geef || e.key !== "ArrowUp") return;
+              e.preventDefault();
+              setKies(true);
+            }}
+            data-meet="hartje"
+          >
+            {mijn && mijn !== LIKE ? (
+              <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>
+                {mijn}
+              </span>
+            ) : (
+              <Hart aan={!!mijn} maat={24} />
+            )}
           </button>
-          {kies ? (
-            <span className="kiezer" role="menu" aria-label="Kies een emoji">
-              {DRAWER_EMOJI.filter((e) => e !== LIKE).map((e) => {
-                const aan = emoji.some((x) => x.emoji === e && x.mijn);
-                return (
-                  <button
-                    key={e}
-                    role="menuitemcheckbox"
-                    aria-checked={aan}
-                    aria-label={e}
-                    onClick={() => {
-                      setKies(false);
-                      geef(e);
-                    }}
-                  >
-                    {e}
-                  </button>
-                );
-              })}
+          {kies && geef ? (
+            <span className="kiezer op" role="menu" aria-label="Kies een emoji" data-meet="emoji-rij">
+              {DRAWER_EMOJI.map((e) => (
+                <button
+                  key={e}
+                  role="menuitemradio"
+                  aria-checked={mijn === e}
+                  aria-label={e}
+                  onClick={() => {
+                    stop();
+                    setKies(false);
+                    geef(e);
+                  }}
+                >
+                  {e}
+                </button>
+              ))}
             </span>
           ) : null}
         </span>
+        <button className="act" aria-label="Schrijf een reactie" onClick={reageer}>
+          <Ballon maat={24} />
+        </button>
+        <span style={{ flex: 1 }} />
+        {p.link ? (
+          <a className="S link" style={{ padding: "0 8px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} href={p.link.url} target="_blank" rel="noopener noreferrer" data-meet="paneel-link">
+            {p.link.site} ↗
+          </a>
+        ) : null}
+        {p.berichtAan ? (
+          <a className="S link" style={{ padding: "0 8px" }} role="button" tabIndex={0} onClick={p.doe.bericht} onKeyDown={(e) => e.key === "Enter" && p.doe.bericht()}>
+            Bericht aan {p.berichtAan}
+          </a>
+        ) : null}
+      </div>
+      {wie.length ? (
+        <span ref={lijstRef} style={{ display: "flex", position: "relative", padding: "0 20px 6px" }}>
+          <button className="gelikt" aria-expanded={lijst} aria-label={`${wie.length} reageerden: toon wie`} onClick={() => setLijst((o) => !o)} data-meet="gelikt">
+            Geliked door <b>{wie[0].naam === "Jij" ? "jou" : wie[0].naam}</b>
+            {rest > 0 ? (
+              <>
+                {" "}
+                en <b>{rest === 1 ? "1 ander" : `${rest} anderen`}</b>
+              </>
+            ) : null}
+          </button>
+          {lijst ? (
+            <span className="wielijst op" role="dialog" aria-label="Wie reageerde">
+              <span className="S dim" style={{ padding: "10px 16px 4px" }}>
+                Wie reageerde
+              </span>
+              {wie.map((r, i) => (
+                <a key={i} className="wie" {...(r.gebruiker && p.doe.profiel ? klikbaar(() => p.doe.profiel!(r.gebruiker!)) : {})}>
+                  <Sq kleur={r.linc.kleur} initiaal={r.linc.initiaal} beeld={r.linc.beeld} maat={28} />
+                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600, fontSize: 14 }}>{r.naam}</span>
+                  <span style={{ fontSize: 18, letterSpacing: 2 }}>{r.emoji.join("")}</span>
+                </a>
+              ))}
+            </span>
+          ) : null}
+        </span>
+      ) : p.hartjes ? (
+        <span className="gelikt" style={{ display: "block", padding: "2px 20px 8px" }}>
+          {p.hartjes === 1 ? "1 hartje" : `${p.hartjes} hartjes`}
+        </span>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -340,10 +434,13 @@ function ReactieRij({
   c,
   p,
   naarProfiel,
+  antwoord,
 }: {
   c: PaneelReactie;
   p: PaneelInhoud;
   naarProfiel: (c: PaneelReactie, inhoud: ReactNode, beeld?: boolean) => ReactNode;
+  /** Antwoorden opent ook de draad waar deze reactie in staat. */
+  antwoord: (id: string) => void;
 }) {
   const [bewerk, setBewerk] = useState(false);
   const [tekst, setTekst] = useState(c.tekst);
@@ -415,7 +512,7 @@ function ReactieRij({
               {c.tijd ? <span>{c.tijd}</span> : null}
               {c.bewerkt ? <span>bewerkt</span> : null}
               {c.hartjes ? <span>{c.hartjes === 1 ? "1 hartje" : `${c.hartjes} hartjes`}</span> : null}
-              <button onClick={() => p.doe.antwoord(c.id)}>Antwoord</button>
+              <button onClick={() => antwoord(c.id)}>Antwoord</button>
               {kanBewerken ? (
                 <button
                   onClick={() => {

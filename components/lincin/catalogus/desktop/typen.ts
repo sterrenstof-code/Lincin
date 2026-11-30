@@ -75,9 +75,6 @@ export type PaneelReactie = {
   bewerkt?: boolean;
 };
 
-/** Een emoji op een bijdrage: hoeveel mensen, en of jij erbij bent. */
-export type PaneelEmoji = { emoji: string; aantal: number; mijn: boolean; /** Wie hem gaf, voor bij het hoveren. */ wie: string[] };
-
 /** Iemand die op de bijdrage reageerde, met al zijn emoji. */
 export type PaneelReageerder = {
   naam: string;
@@ -95,11 +92,11 @@ export type PaneelInhoud = {
   aantalReacties: number;
   hartjes: number;
   vindIkLeuk: boolean;
+  /** De ene emoji die jij gaf (het hartje is ❤️); null als je niets gaf. */
+  mijnEmoji?: string | null;
   /** "Bericht aan …"; leeg bij je eigen bijdrage. */
   berichtAan: string | null;
   reacties: PaneelReactie[];
-  /** De emoji op de bijdrage naast het hartje, met hun aantal. */
-  emoji?: PaneelEmoji[];
   /** Wie het hartje gaf, voor bij het hoveren. */
   hartjeVan?: string[];
   /** Iedereen die reageerde, jij eerst: de lijst achter het aantal. */
@@ -126,7 +123,7 @@ export type PaneelInhoud = {
     stopAntwoord: () => void;
     /** Een @naam in een reactie: naar dat profiel. */
     profiel?: (gebruiker: string) => void;
-    /** Een emoji op de bijdrage geven of terugnemen. */
+    /** Jouw emoji op de bijdrage kiezen: vervangt je vorige; dezelfde nog eens neemt hem terug. */
     emoji?: (emoji: string) => void;
     /** Een hartje op een reactie. */
     leukReactie?: (id: string) => void;

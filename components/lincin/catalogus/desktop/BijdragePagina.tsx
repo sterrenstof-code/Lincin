@@ -11,7 +11,8 @@ import type { PaneelInhoud, PaneelNav } from "./typen";
  * draad, het invoerveld, en ⋯ bij je eigen bijdrage).
  *
  * Het stuk:
- *   foto    alle foto's onder elkaar, zo groot als het vlak toelaat
+ *   foto    alle foto's onder elkaar, zo groot als het vlak toelaat; bij
+ *           meer dan één piept de volgende onderaan (je ziet dat je kunt scrollen)
  *   tekst   een artikel: geen kader, een leeskolom van hoogstens 680 met een
  *           regel, de titel groot, het onderschrift als inleiding, en de
  *           tekst in alinea's zoals in een boek (Artikel)
@@ -44,6 +45,11 @@ export function BijdragePagina({
 }) {
   const nav: PaneelNav = { plaat: "", kop };
   const link = stuk.soort === "voorwerp" ? stuk.link : undefined;
+  // Eén foto vult het vlak (48 boven en onder). Bij meer foto's is elke foto
+  // lager: onder de eerste blijft 120 van de volgende te zien (48 boven, 32
+  // ertussen), zodat je ziet dat je verder kunt scrollen.
+  const fotoHoogte =
+    stuk.soort === "foto" && stuk.fotos.length > 1 ? "calc(100vh - 72px - 2px - 64px - 2px - 48px - 32px - 120px)" : "calc(100vh - 72px - 2px - 64px - 2px - 96px)";
   const aantal = stuk.soort === "foto" && stuk.fotos.length > 1 ? `${stuk.fotos.length} foto's` : null;
   return (
     <div className="grid" style={{ gridTemplateColumns: "minmax(0,1fr) 440px" }} data-meet="bijdrage-pagina">
@@ -64,7 +70,7 @@ export function BijdragePagina({
                 key={i}
                 src={f}
                 alt=""
-                style={{ maxWidth: "100%", maxHeight: "calc(100vh - 56px - 2px - 56px - 2px - 96px)", objectFit: "contain", boxShadow: "0 30px 70px rgba(20,18,16,.18)", flex: "none" }}
+                style={{ maxWidth: "100%", maxHeight: fotoHoogte, objectFit: "contain", boxShadow: "0 30px 70px rgba(20,18,16,.18)", flex: "none" }}
                 data-meet="bijdrage-foto"
               />
             ))

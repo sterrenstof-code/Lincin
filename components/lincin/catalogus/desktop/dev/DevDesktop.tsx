@@ -520,10 +520,6 @@ function DevPagina() {
                   { id: "t2", naam: "Jij", tekst: "dankje @mie!", linc: { kleur: "#D9D7D1", initiaal: "J" }, antwoord: true, tijd: "1 u", eigen: true, magWeg: true, bewerkt: true },
                 ]
               : reacties,
-            emoji: [
-              { emoji: "🔥", aantal: 2, mijn: true, wie: ["Jij", "Mie"] },
-              { emoji: "😂", aantal: 1, mijn: false, wie: ["Noor"] },
-            ],
             hartjeVan: ["Mie", "Sem"],
             reageerders: [
               { naam: "Jij", linc: { kleur: "#D9D7D1", initiaal: "J" }, emoji: ["🔥"] },

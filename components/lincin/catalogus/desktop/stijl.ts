@@ -96,17 +96,23 @@ export const CSS = `
 .cd .cm-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:4px;font-size:12px;color:var(--dim)}
 .cd .cm-meta button{font-size:12px;font-weight:600;color:var(--dim);padding:2px 0}
 .cd .cm-meta button:hover{color:var(--k)}
+/* Een draad: de antwoorden zitten achter "—— 2 antwoorden bekijken", ingesprongen onder de tekst. */
+.cd .cm-draad{margin:0 0 4px 64px;height:28px;display:flex;align-items:center;gap:12px;font-size:12px;font-weight:600;color:var(--dim)}
+.cd .cm-draad::before{content:"";width:28px;height:1px;background:currentColor}
+.cd .cm-draad:hover{color:var(--k)}
 .cd .cm-hart{width:32px;height:32px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--dim)}
-/* Een emoji op de bijdrage: een blokje met zijn aantal; de jouwe in de accentkleur. */
-.cd .emo{height:32px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border:1px solid var(--g)}
-.cd .emo[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,transparent)}
-.cd .emo:hover{border-color:var(--k)}
 .cd .kiezer{position:absolute;left:12px;top:100%;margin-top:4px;z-index:3;background:var(--card);box-shadow:0 24px 60px rgba(20,18,16,.28);display:flex;padding:4px}
 .cd .kiezer button{width:44px;height:44px;font-size:22px;display:flex;align-items:center;justify-content:center}
 .cd .kiezer button:hover,.cd .kiezer button[aria-checked=true]{background:var(--g)}
 .cd .wielijst{position:absolute;left:12px;top:100%;margin-top:4px;z-index:3;width:300px;max-height:320px;overflow:auto;background:var(--card);color:var(--k);box-shadow:0 24px 60px rgba(20,18,16,.28);display:flex;flex-direction:column;padding-bottom:6px}
 .cd .wielijst .wie{display:flex;align-items:center;gap:10px;padding:6px 16px;min-height:44px}
 .cd .wielijst .wie[role=button]:hover{background:var(--g)}
+/* Onderaan in het paneel klappen de kiezer en de lijst naar boven open. */
+.cd .kiezer.op{top:auto;bottom:100%;left:0;margin:0 0 4px}
+.cd .wielijst.op{top:auto;bottom:100%;left:20px;margin:0 0 4px}
+.cd .gelikt{font-size:13px;text-align:left;padding:2px 0}
+.cd .gelikt b{font-weight:600}
+.cd button.gelikt:hover{text-decoration:underline;text-underline-offset:3px}
 .cd .field{flex:1;height:44px;border:1px solid var(--k);background:var(--card);padding:0 12px}
 .cd label>.field{flex:none}
 .cd textarea.field{height:auto;min-height:96px;padding:10px 12px;line-height:1.5;resize:vertical;font:inherit;color:inherit;border-radius:0;outline:none}

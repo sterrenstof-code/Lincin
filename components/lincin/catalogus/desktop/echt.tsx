@@ -6,7 +6,7 @@ import { PrivateSheet } from "@/components/lincin/PrivateSheet";
 import { useFeed } from "@/components/lincin/feed/useFeed";
 import { useAuth } from "@/lib/auth/provider";
 import { setPreference, useScheme } from "@/lib/design/theme";
-import { DRAWER_EMOJI, LIKE, type Reactor } from "@/lib/lincin/likes";
+import { LIKE, type Reactor } from "@/lib/lincin/likes";
 import { displayName } from "@/lib/lincin/model";
 import { usePrefs } from "@/lib/lincin/prefs";
 import type { CardPost } from "@/lib/lincin/model";
@@ -39,7 +39,7 @@ import { WeergaveKnop } from "./WeergaveKnop";
 import { CSS } from "./stijl";
 import { Paneel } from "./Paneel";
 import { kiesWeergave, useWeergave } from "./weergave";
-import type { DStuk, KaderNav, PaneelEmoji, PaneelInhoud, PaneelNav, Stand, Tab } from "./typen";
+import type { DStuk, KaderNav, PaneelInhoud, PaneelNav, Stand, Tab } from "./typen";
 
 /**
  * Catalogus op desktop op echte gegevens: de feed (`useFeed`), het paneel
@@ -275,6 +275,7 @@ function paneelInhoud(b: Bijdrage, router: ReturnType<typeof useRouter>, stuk?: 
     aantalReacties: p ? b.comments.total : (stuk?.reacties ?? 0),
     hartjes: p ? b.likes.count : (stuk?.hartjes ?? 0),
     vindIkLeuk: p ? b.likes.liked : !!stuk?.vindIkLeuk,
+    mijnEmoji: p ? mijnEmojiVan(b) : stuk?.vindIkLeuk ? LIKE : null,
     berichtAan: p && !b.own ? b.naam : null,
     reacties: p
       ? b.reacties(true).map((r) => ({
@@ -292,7 +293,6 @@ function paneelInhoud(b: Bijdrage, router: ReturnType<typeof useRouter>, stuk?: 
           bewerkt: r.bewerkt,
         }))
       : [],
-    emoji: p ? emojiVan(b) : undefined,
     hartjeVan: p ? b.likes.reactors.filter((r) => r.emojis.includes(LIKE)).map((r) => wieVan(r)) : undefined,
     reageerders: p
       ? b.likes.reactors.map((r) => {
@@ -319,14 +319,15 @@ function paneelInhoud(b: Bijdrage, router: ReturnType<typeof useRouter>, stuk?: 
           }
         : undefined,
     doe: {
-      leuk: () => b.likes.toggle(LIKE),
+      // Het hartje: geef ❤️, of neem terug wat je gaf (welke emoji dat ook was).
+      leuk: () => b.likes.pick(mijnEmojiVan(b) ?? LIKE),
       bericht: b.praatOver,
       tekst: b.setDraft,
       stuur: b.stuur,
       antwoord: b.antwoord,
       stopAntwoord: b.stopAntwoord,
       profiel: (gebruiker) => router.push(`/user/${gebruiker}` as never),
-      emoji: (e) => b.likes.toggle(e),
+      emoji: (e) => b.likes.pick(e),
       leukReactie: (cid) => b.comments.toggleLike(cid),
       bewerkReactie: b.bewerkReactie,
       verwijderReactie: b.verwijderReactie,
@@ -334,17 +335,10 @@ function paneelInhoud(b: Bijdrage, router: ReturnType<typeof useRouter>, stuk?: 
   };
 }
 
-/**
- * De emoji op een bijdrage naast het hartje (dat heeft zijn eigen knop):
- * eerst de vaste uit de lade, dan wat iemand anders koos, elk met hoeveel
- * mensen. Een emoji die niemand gaf staat er niet, behalve in de kiezer.
- */
-function emojiVan(b: Bijdrage): PaneelEmoji[] {
-  const wie = new Map<string, string[]>();
-  for (const r of b.likes.reactors) for (const e of r.emojis) if (e !== LIKE) wie.set(e, [...(wie.get(e) ?? []), wieVan(r)]);
-  const tel = new Map([...wie].map(([e, n]) => [e, n.length]));
-  const volgorde = [...DRAWER_EMOJI.filter((e) => tel.has(e)), ...[...tel.keys()].filter((e) => !(DRAWER_EMOJI as readonly string[]).includes(e))];
-  return volgorde.map((e) => ({ emoji: e, aantal: tel.get(e)!, mijn: b.likes.mine.has(e), wie: wie.get(e)! }));
+/** De emoji die jij gaf; wie er van vroeger meer heeft, ziet zijn laatste. */
+function mijnEmojiVan(b: Bijdrage): string | null {
+  const ik = b.likes.reactors.find((r) => r.me);
+  return ik?.emojis[ik.emojis.length - 1] ?? null;
 }
 
 function wieVan(r: Reactor): string {

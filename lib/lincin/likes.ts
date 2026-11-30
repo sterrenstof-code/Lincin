@@ -129,6 +129,31 @@ export function usePostLikes(postId: string | undefined, myUserId: string) {
 
   /** Het hart, of een emoji uit de lade: aan als hij uit stond, en andersom. */
   const toggle = useCallback((emoji: string) => write(emoji, !mine.has(emoji)), [write, mine]);
+  /**
+   * Eén emoji per persoon (interacties, nov 2026; zoals Facebook): een andere
+   * kiezen vervangt wat je gaf, dezelfde nog eens haalt hem weg. Wie van
+   * vroeger meerdere emoji had, houdt na een keuze alleen de nieuwe over.
+   */
+  const pick = useCallback(
+    async (emoji: string) => {
+      if (!postId) return;
+      const had = mine.has(emoji);
+      const before = rows;
+      const zonderMij = rows.filter((r) => r.user_id !== myUserId);
+      setOverride(had ? zonderMij : [...zonderMij, { post_id: postId, user_id: myUserId, emoji, created_at: new Date().toISOString() }]);
+      tick();
+      if (mine.size) {
+        const weg = await supabase.from("post_reactions").delete().eq("post_id", postId).eq("user_id", myUserId);
+        if (weg.error) return setOverride(before);
+      }
+      if (!had) {
+        const bij = await supabase.from("post_reactions").insert({ post_id: postId, user_id: myUserId, emoji });
+        if (bij.error && bij.error.code !== "23505") setOverride(null);
+      }
+      qc.invalidateQueries({ queryKey: ["post-likes", postId] });
+    },
+    [rows, mine, postId, myUserId, qc],
+  );
   /** Dubbeltik op de foto: altijd een like, nooit een unlike. */
   const like = useCallback(() => {
     if (!mine.has(LIKE)) write(LIKE, true);
@@ -141,6 +166,7 @@ export function usePostLikes(postId: string | undefined, myUserId: string) {
     liked: mine.has(LIKE),
     mine,
     toggle,
+    pick,
     like,
     isLoading: q.isLoading,
   };
