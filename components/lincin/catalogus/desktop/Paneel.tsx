@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { replaceEmoticons } from "@/lib/emoji";
+
 import { Acties, Spec, Sq, TekstMetNamen, klikbaar } from "./Delen";
 import type { PaneelInhoud, PaneelNav } from "./typen";
 
@@ -223,7 +225,7 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
           placeholder={p.antwoordAan ? `Antwoord aan ${p.antwoordAan}` : "Schrijf een reactie"}
           autoComplete="off"
           value={p.invoer}
-          onChange={(e) => p.doe.tekst(e.target.value)}
+          onChange={(e) => p.doe.tekst(replaceEmoticons(e.target.value))}
         />
         <button className="btn S" type="submit">
           Stuur

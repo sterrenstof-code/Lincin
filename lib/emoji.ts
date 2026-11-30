@@ -376,6 +376,27 @@ const EMOJI_SHORTCODES: { name: string; emoji: string }[] = [
   { name: "thumbs_down", emoji: "👎" },
 ];
 
+const SHORTCODE_MAP = new Map(EMOJI_SHORTCODES.map((e) => [e.name, e.emoji]));
+
+/**
+ * `:heart ` wordt ❤️ — ook zonder de lijst met voorstellen, die niet
+ * elk invoerveld heeft (de desktop van catalogus niet). Pas als er een
+ * spatie of leesteken achter staat, of een tweede `:` zoals in Slack
+ * (`:heart:`): tijdens het typen van `:sun` mag 🌞 nog geen ☀️ worden.
+ * De `:` staat aan het begin of na een spatie, zodat `10:30` en een
+ * link met `:` erin blijven staan; een onbekende naam ook.
+ */
+function replaceShortcodes(text: string): string {
+  return text.replace(/(^|[\s(])(:([a-z0-9_+\-]{2,}):?)(?=[\s.,!?)]|$)/gi, (match, voor: string, code: string, naam: string, offset: number, str: string) => {
+    const emoji = SHORTCODE_MAP.get(naam.toLowerCase());
+    if (!emoji) return match;
+    const end = offset + match.length;
+    // Aan het eind van de tekst alleen met de sluitende `:`, anders typ je nog.
+    if (end === str.length && !code.endsWith(":")) return match;
+    return voor + emoji;
+  });
+}
+
 /**
  * `:)` wordt 🙂 terwijl je typt.
  *
@@ -387,7 +408,7 @@ const EMOJI_SHORTCODES: { name: string; emoji: string }[] = [
  * van tekens (`:)`, `<3`) mag wel meteen: geen naam begint met `)`.
  */
 export function replaceEmoticons(text: string): string {
-  let result = text;
+  let result = replaceShortcodes(text);
   for (const [pattern, emoji] of EMOTICON_MAP) {
     result = result.replace(pattern, (match, offset, str) => {
       const after = str[offset + match.length];

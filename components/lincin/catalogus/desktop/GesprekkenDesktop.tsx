@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { replaceEmoticons } from "@/lib/emoji";
+
 import { Pic, Spec, Sq, klikbaar } from "./Delen";
 
 /**
@@ -191,7 +193,7 @@ export function BerichtInvoer({ aan, waarde, tekst, stuur }: { aan: string; waar
         stuur();
       }}
     >
-      <input className="field" style={{ height: 48 }} aria-label="Schrijf een bericht" placeholder={`Schrijf een bericht aan ${aan}`} autoComplete="off" value={waarde} onChange={(e) => tekst(e.target.value)} />
+      <input className="field" style={{ height: 48 }} aria-label="Schrijf een bericht" placeholder={`Schrijf een bericht aan ${aan}`} autoComplete="off" value={waarde} onChange={(e) => tekst(replaceEmoticons(e.target.value))} />
       <button className="btn S" style={{ height: 48 }} type="submit">
         Stuur
       </button>
