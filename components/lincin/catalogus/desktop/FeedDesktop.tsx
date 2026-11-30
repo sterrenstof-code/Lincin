@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { AlbumRol, SLUIT_MS } from "./AlbumRol";
 import { Gloedraster } from "./Gloedraster";
 import { Kader, Meldingen } from "./Kader";
 import { Lichtbak } from "./Lichtbak";
@@ -142,6 +143,19 @@ export function FeedDesktop(props: FeedDesktopProps) {
    * bijdragepagina (de volgende piept onderaan), in plaats van alleen de eerste.
    */
   const albumOpen = open && weergave === "wand" ? (stukken.find((s) => s.id === open)?.beelden ?? null) : null;
+  // De kolom blijft na het sluiten nog even staan: de foto vliegt terug naar de wand (AlbumRol).
+  const [rol, setRol] = useState<{ id: string; beelden: string[]; weg: boolean } | null>(null);
+  const albumSleutel = albumOpen ? `${open}|${albumOpen.join("|")}` : "";
+  useEffect(() => {
+    if (albumOpen && open) {
+      setRol({ id: open, beelden: albumOpen, weg: false });
+      return;
+    }
+    setRol((r) => (r && !r.weg ? { ...r, weg: true } : r));
+    const t = setTimeout(() => setRol((r) => (r?.weg ? null : r)), SLUIT_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [albumSleutel]);
 
   /** Ligt dit punt op de foto van het open stuk? */
   const fotoOnder = (x: number, y: number) => {
@@ -258,22 +272,17 @@ export function FeedDesktop(props: FeedDesktopProps) {
             data-meet="scrim"
           />
         ) : null}
-        {albumOpen ? (
-          <div
-            className="albumrol"
-            aria-label={`Album, ${albumOpen.length} foto's`}
-            // Naast een foto sluit een klik, zoals de laag eronder; op een foto opent de bijdrage.
-            onClick={(e) => {
-              if ((e.target as HTMLElement).tagName === "IMG" && props.naarPagina) props.naarPagina(open!);
-              else if ((e.target as HTMLElement).tagName !== "IMG") sluit();
+        {rol ? (
+          <AlbumRol
+            key={rol.id}
+            beelden={rol.beelden}
+            weg={rol.weg}
+            klik={(opFoto) => {
+              if (rol.weg) return;
+              if (opFoto && props.naarPagina) props.naarPagina(rol.id);
+              else if (!opFoto) sluit();
             }}
-            data-meet="albumrol"
-          >
-            <span className="S dim">{albumOpen.length} foto&apos;s</span>
-            {albumOpen.map((f, i) => (
-              <img key={i} src={f} alt="" draggable={false} data-meet="album-foto" />
-            ))}
-          </div>
+          />
         ) : null}
         {open && stukken.length > 1 ? <Pijlen vorige={() => stap(-1)} volgende={() => stap(1)} /> : null}
         {paneelStuk && paneelNav ? (

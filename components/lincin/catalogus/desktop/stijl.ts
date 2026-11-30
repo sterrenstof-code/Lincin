@@ -179,11 +179,10 @@ export const CSS = `
  * met ±120 px van de volgende onderaan. De kolom ligt boven de laag die sluit
  * (z 39) en komt op zodra de foto in het midden staat; de foto op de wand gaat dan weg.
  */
-.cd .albumrol{position:fixed;left:0;top:74px;bottom:0;right:${PANEEL}px;z-index:40;overflow:auto;background:var(--g);padding:48px 48px 64px;display:flex;flex-direction:column;align-items:center;gap:32px;animation:cd-in .35s .55s both}
-.cd .albumrol>img{max-width:100%;max-height:calc(100vh - 74px - 48px - 32px - 120px);object-fit:contain;flex:none;cursor:zoom-in}
+.cd .albumrol{position:fixed;left:0;top:74px;bottom:0;right:${PANEEL}px;z-index:40;overflow:auto;background:var(--g);padding:48px 48px 64px;display:flex;flex-direction:column;align-items:center;gap:32px}
+.cd .albumrol>img{max-width:100%;transform-origin:0 0;will-change:transform;max-height:calc(100vh - 74px - 48px - 32px - 120px);object-fit:contain;flex:none;cursor:zoom-in}
 .cd .albumrol>.S{align-self:flex-start;margin:-28px 0 -12px}
-.cd:has(.albumrol) .wall.has-open .hang[aria-current] .pic{opacity:0;transition:transform .7s ${VERLOOP_FOTO},opacity .25s .6s}
-@keyframes cd-in{from{opacity:0}to{opacity:1}}
+.cd .albumrol.weg{pointer-events:none}
 .cd .hang.terug .pic{transition:transform .7s ${VERLOOP_FOTO}}
 .cd .hang .cap,.cd .hang .floor,.cd .hang .nr{transition:opacity .35s}
 .cd .wall.has-open .hang[aria-current] .cap,.cd .wall.has-open .hang[aria-current] .floor,.cd .wall.has-open .hang[aria-current] .nr{opacity:0}

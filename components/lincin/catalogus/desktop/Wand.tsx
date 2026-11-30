@@ -103,6 +103,7 @@ export function Wand({
   }, [open, grens]);
 
   const toon = open && doel ? doel.dx : wx;
+  const album = (s: DStuk) => weergave === "wand" && !!s.beelden && s.beelden.length > 1;
 
 
   return (
@@ -134,7 +135,8 @@ export function Wand({
                     if (el) fotos.current.set(s.id, el);
                     else fotos.current.delete(s.id);
                   }}
-                  style={isOpen && doel ? { transform: `translateY(${doel.dy}px) scale(${doel.s})` } : undefined}
+                  // Een album groeit niet zelf: de kolom van FeedDesktop (AlbumRol) neemt hem over vanaf zijn plek hier.
+                  style={isOpen && doel && !album(s) ? { transform: `translateY(${doel.dy}px) scale(${doel.s})` } : undefined}
                 />
               </span>
               <span className="floor" />
