@@ -429,7 +429,7 @@ export function replaceEmoticons(text: string): string {
  * rest waarin hij ergens staat. Eén emoji telt één keer: heart en
  * red_heart zijn allebei ❤️, en anders kostte hij twee van de acht plekken.
  */
-export function emojiSuggestionsFor(query: string): { name: string; emoji: string }[] {
+export function emojiSuggestionsFor(query: string, max = 8): { name: string; emoji: string }[] {
   if (query.length < 1) return [];
   const q = query.toLowerCase();
   const rank = (name: string) =>
@@ -451,7 +451,7 @@ export function emojiSuggestionsFor(query: string): { name: string; emoji: strin
     if (seen.has(emoji)) continue;
     seen.add(emoji);
     out.push({ name, emoji });
-    if (out.length === 8) break;
+    if (out.length === max) break;
   }
   return out;
 }

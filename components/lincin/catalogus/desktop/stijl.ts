@@ -110,6 +110,13 @@ export const CSS = `
 /* Onderaan in het paneel klappen de kiezer en de lijst naar boven open. */
 .cd .kiezer.op{top:auto;bottom:100%;left:0;margin:0 0 4px}
 .cd .wielijst.op{top:auto;bottom:100%;left:20px;margin:0 0 4px}
+/* Bij een reactie: onder het hartje, rechts uitgelijnd. "+" zoekt in alle emoji. */
+.cd .kiezer.rechts{left:auto;right:0}
+.cd .kiezer .plus{font-size:20px;font-weight:300;color:var(--k);opacity:.7}
+.cd .kiezer .plus:hover{opacity:1}
+.cd .kiezer.zoek{flex-direction:column;width:316px;padding:8px;gap:6px}
+.cd .kiezer.zoek .field{width:100%;box-sizing:border-box}
+.cd .kiezer .raster{display:flex;flex-wrap:wrap}
 .cd .gelikt{font-size:13px;text-align:left;padding:2px 0}
 .cd .gelikt b{font-weight:600}
 .cd button.gelikt:hover{text-decoration:underline;text-underline-offset:3px}

@@ -85,6 +85,8 @@ export function useBijdrage(id: string, { naVerwijderen }: { naVerwijderen?: () 
         gebruiker: a?.username ?? null,
         hartjes: l.count,
         vindIkLeuk: l.liked,
+        mijnEmoji: l.mine,
+        emoji: l.emojis,
         eigen: c.user_id === me,
         magWeg: m.canDelete(c),
         bewerkt: !!c.edited_at,

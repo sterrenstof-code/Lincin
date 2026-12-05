@@ -518,7 +518,7 @@ function DevPagina() {
             berichtAan: tekst ? null : x.wie,
             reacties: tekst
               ? [
-                  { id: "t1", naam: "Mie", tekst: "Zooo mooi geschreven", linc: { kleur: "#8A9273", initiaal: "M" }, antwoord: false, tijd: "2 u", hartjes: 1 },
+                  { id: "t1", naam: "Mie", tekst: "Zooo mooi geschreven", linc: { kleur: "#8A9273", initiaal: "M" }, antwoord: false, tijd: "2 u", hartjes: 2, emoji: ["😂", "❤️"] },
                   { id: "t2", naam: "Jij", tekst: "dankje @mie!", linc: { kleur: "#D9D7D1", initiaal: "J" }, antwoord: true, tijd: "1 u", eigen: true, magWeg: true, bewerkt: true },
                 ]
               : reacties,
@@ -530,7 +530,7 @@ function DevPagina() {
             ],
             invoer: "",
             antwoordAan: null,
-            doe: { leuk: () => {}, bericht: () => {}, tekst: () => {}, stuur: () => {}, antwoord: () => {}, stopAntwoord: () => {}, profiel: setProfielVan, emoji: () => {}, leukReactie: () => {}, bewerkReactie: async () => {}, verwijderReactie: () => {} },
+            doe: { leuk: () => {}, bericht: () => {}, tekst: () => {}, stuur: () => {}, antwoord: () => {}, stopAntwoord: () => {}, profiel: setProfielVan, emoji: () => {}, leukReactie: () => {}, emojiReactie: () => {}, bewerkReactie: async () => {}, verwijderReactie: () => {} },
           }}
         />
       </DesktopPagina>

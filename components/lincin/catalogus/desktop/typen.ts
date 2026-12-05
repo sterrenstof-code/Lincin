@@ -69,6 +69,9 @@ export type PaneelReactie = {
   /** Hartjes op deze reactie, en of jij er een gaf. */
   hartjes?: number;
   vindIkLeuk?: boolean;
+  /** Jouw emoji op deze reactie, en welke er onder staan (vaakst eerst). */
+  mijnEmoji?: string | null;
+  emoji?: string[];
   /** Je eigen reactie: aanpassen. */
   eigen?: boolean;
   /** Verwijderen: je eigen reactie, of elke reactie onder je eigen bijdrage. */
@@ -129,6 +132,8 @@ export type PaneelInhoud = {
     emoji?: (emoji: string) => void;
     /** Een hartje op een reactie. */
     leukReactie?: (id: string) => void;
+    /** Jouw emoji op een reactie: vervangt je vorige; dezelfde nog eens neemt hem terug. */
+    emojiReactie?: (id: string, emoji: string) => void;
     /** Je eigen reactie aanpassen; gooit als het niet lukt. */
     bewerkReactie?: (id: string, tekst: string) => Promise<void>;
     /** Een reactie verwijderen, na bevestiging. */

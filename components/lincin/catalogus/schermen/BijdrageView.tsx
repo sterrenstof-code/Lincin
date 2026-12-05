@@ -40,6 +40,9 @@ export type Reactie = {
   gebruiker?: string | null;
   hartjes: number;
   vindIkLeuk: boolean;
+  /** Jouw emoji erop, en welke er onder staan. */
+  mijnEmoji?: string | null;
+  emoji?: string[];
   /** Je eigen reactie: aanpassen. */
   eigen?: boolean;
   /** Mag weg: je eigen reactie, of een reactie onder je eigen bijdrage. */

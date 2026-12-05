@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { replaceEmoticons } from "@/lib/emoji";
+import { emojiSuggestionsFor, replaceEmoticons } from "@/lib/emoji";
 import { DRAWER_EMOJI, LIKE } from "@/lib/lincin/likes";
 
 import { Ballon, Hart, Spec, Sq, TekstMetNamen, klikbaar } from "./Delen";
@@ -274,20 +274,42 @@ function namen(wie: string[] | undefined): string | undefined {
   return `${wie.slice(0, 2).join(", ")} en ${wie.length - 2} anderen`;
 }
 
+/** Na "+" in de kiezer, zolang je nog niets typte. */
+const MEER_EMOJI = ["😍", "🥰", "😮", "😢", "😭", "😡", "🙏", "💯", "👍", "👎", "🤔", "😅", "🤣", "😎", "🙌", "💪", "✨", "👀", "🤯", "😬", "🫶"];
+
 /**
- * Wat je met een bijdrage doet, onderaan boven het invoerveld (zoals op
- * Instagram): het hartje, de ballon en "Bericht aan …", met daaronder
- * "Geliked door … en N anderen". Een klik op het hartje geeft een hartje.
- * Blijf je erop hangen (of houd je het vast, of pijl omhoog), dan komt de
- * rij van zes emoji. Je geeft er één: een andere kiezen vervangt de vorige,
- * dezelfde nog eens haalt hem weg; het hartje toont dan jouw emoji. De regel
- * eronder opent de lijst van wie reageerde, met wat.
+ * Het hartje met zijn emoji-kiezer, voor een bijdrage en voor een reactie.
+ * Een klik geeft een hartje. Blijf je erop hangen (of houd je het vast, of
+ * pijl omhoog/omlaag), dan komt de rij van zes; "+" daarachter zoekt in
+ * alle emoji (Tom, 5 dec 2026: "met andere emoticons kunnen reageren").
+ * Je geeft er één: een andere vervangt de vorige, dezelfde nog eens neemt
+ * hem terug; het hartje toont dan jouw emoji.
  */
-function Interacties({ p, reageer }: { p: PaneelInhoud; reageer: () => void }) {
-  const [kies, setKies] = useState(false);
-  const [lijst, setLijst] = useState(false);
-  const kiesRef = useSluit(kies, () => setKies(false));
-  const lijstRef = useSluit(lijst, () => setLijst(false));
+function EmojiKiezer({
+  mijn,
+  klik,
+  kies,
+  maat,
+  className,
+  titel,
+  label,
+  op,
+  meet,
+}: {
+  mijn: string | null;
+  klik: () => void;
+  kies?: (emoji: string) => void;
+  maat: number;
+  className: string;
+  titel?: string;
+  label: string;
+  /** Onderaan het paneel klapt hij naar boven open; in de lijst naar onder, rechts uitgelijnd. */
+  op?: boolean;
+  meet?: string;
+}) {
+  const [open, setOpen] = useState<null | "rij" | "zoek">(null);
+  const [vraag, setVraag] = useState("");
+  const ref = useSluit(!!open, () => setOpen(null));
   const wacht = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Vastgehouden op een aanraakscherm: de klik die volgt is geen hartje. */
   const lang = useRef(false);
@@ -300,82 +322,149 @@ function Interacties({ p, reageer }: { p: PaneelInhoud; reageer: () => void }) {
     wacht.current = null;
   };
   useEffect(() => stop, []);
-  const geef = p.doe.emoji;
+  const geef = (e: string) => {
+    stop();
+    setOpen(null);
+    setVraag("");
+    kies!(e);
+  };
+  const treffers = vraag.trim() ? emojiSuggestionsFor(vraag.trim().replace(/^:/, ""), 21).map((x) => x.emoji) : MEER_EMOJI;
+  return (
+    <span
+      ref={ref}
+      style={{ display: "flex", position: "relative" }}
+      onMouseEnter={kies ? () => open !== "zoek" && straks(() => setOpen((o) => o ?? "rij"), 350) : undefined}
+      onMouseLeave={kies ? () => open !== "zoek" && straks(() => setOpen((o) => (o === "zoek" ? o : null)), 250) : undefined}
+    >
+      <button
+        className={className}
+        aria-pressed={!!mijn}
+        aria-label={label}
+        aria-haspopup={kies ? "menu" : undefined}
+        aria-expanded={kies ? !!open : undefined}
+        title={titel}
+        onClick={() => {
+          if (lang.current) return void (lang.current = false);
+          stop();
+          setOpen(null);
+          klik();
+        }}
+        onPointerDown={(e) => {
+          if (!kies || e.pointerType === "mouse") return;
+          lang.current = false;
+          straks(() => {
+            lang.current = true;
+            setOpen("rij");
+          }, 450);
+        }}
+        onPointerUp={(e) => {
+          if (e.pointerType !== "mouse" && !lang.current) stop();
+        }}
+        onPointerCancel={stop}
+        onContextMenu={(e) => {
+          if (lang.current) e.preventDefault();
+        }}
+        onKeyDown={(e) => {
+          if (!kies || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+          e.preventDefault();
+          setOpen("rij");
+        }}
+        data-meet={meet}
+      >
+        {mijn && mijn !== LIKE ? (
+          <span aria-hidden="true" style={{ fontSize: maat - 2, lineHeight: 1 }}>
+            {mijn}
+          </span>
+        ) : (
+          <Hart aan={!!mijn} maat={maat} />
+        )}
+      </button>
+      {open && kies ? (
+        <span className={`kiezer${op ? " op" : " rechts"}${open === "zoek" ? " zoek" : ""}`} role="menu" aria-label="Kies een emoji" data-meet="emoji-rij">
+          {open === "zoek" ? (
+            <>
+              <input
+                className="field"
+                autoFocus
+                placeholder="Zoek een emoji"
+                aria-label="Zoek een emoji"
+                value={vraag}
+                onChange={(e) => setVraag(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && treffers[0]) {
+                    e.preventDefault();
+                    geef(treffers[0]);
+                  }
+                }}
+              />
+              <span className="raster">
+                {treffers.map((e) => (
+                  <button key={e} role="menuitemradio" aria-checked={mijn === e} aria-label={e} onClick={() => geef(e)}>
+                    {e}
+                  </button>
+                ))}
+                {!treffers.length ? <span className="S dim" style={{ padding: "12px 8px" }}>Geen emoji gevonden</span> : null}
+              </span>
+            </>
+          ) : (
+            <>
+              {DRAWER_EMOJI.map((e) => (
+                <button key={e} role="menuitemradio" aria-checked={mijn === e} aria-label={e} onClick={() => geef(e)}>
+                  {e}
+                </button>
+              ))}
+              {mijn && !(DRAWER_EMOJI as readonly string[]).includes(mijn) ? (
+                <button role="menuitemradio" aria-checked aria-label={mijn} onClick={() => geef(mijn)}>
+                  {mijn}
+                </button>
+              ) : null}
+              <button
+                className="plus"
+                aria-label="Meer emoji"
+                onClick={() => {
+                  stop();
+                  setOpen("zoek");
+                }}
+              >
+                +
+              </button>
+            </>
+          )}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * Wat je met een bijdrage doet, onderaan boven het invoerveld (zoals op
+ * Instagram): het hartje, de ballon en "Bericht aan …", met daaronder
+ * "Geliked door … en N anderen". Een klik op het hartje geeft een hartje.
+ * Blijf je erop hangen (of houd je het vast, of pijl omhoog), dan komt de
+ * rij van zes emoji. Je geeft er één: een andere kiezen vervangt de vorige,
+ * dezelfde nog eens haalt hem weg; het hartje toont dan jouw emoji. De regel
+ * eronder opent de lijst van wie reageerde, met wat.
+ */
+function Interacties({ p, reageer }: { p: PaneelInhoud; reageer: () => void }) {
+  const [lijst, setLijst] = useState(false);
+  const lijstRef = useSluit(lijst, () => setLijst(false));
   const mijn = p.mijnEmoji ?? (p.vindIkLeuk ? LIKE : null);
   const wie = p.reageerders ?? [];
   const rest = wie.length - 1;
   return (
     <div style={{ flex: "none", borderTop: "2px solid var(--g)" }} data-meet="paneel-acties">
       <div style={{ minHeight: 48, display: "flex", alignItems: "center", gap: 2, padding: "4px 12px 0" }}>
-        <span
-          ref={kiesRef}
-          style={{ display: "flex", position: "relative" }}
-          onMouseEnter={geef ? () => straks(() => setKies(true), 350) : undefined}
-          onMouseLeave={geef ? () => straks(() => setKies(false), 250) : undefined}
-        >
-          <button
-            className="act"
-            aria-pressed={!!mijn}
-            aria-label={mijn && mijn !== LIKE ? `Jouw reactie: ${mijn}. Klik om terug te nemen` : "Vind ik leuk"}
-            aria-haspopup={geef ? "menu" : undefined}
-            aria-expanded={geef ? kies : undefined}
-            title={namen(p.hartjeVan)}
-            onClick={() => {
-              if (lang.current) return void (lang.current = false);
-              stop();
-              setKies(false);
-              p.doe.leuk();
-            }}
-            onPointerDown={(e) => {
-              if (!geef || e.pointerType === "mouse") return;
-              lang.current = false;
-              straks(() => {
-                lang.current = true;
-                setKies(true);
-              }, 450);
-            }}
-            onPointerUp={(e) => {
-              if (e.pointerType !== "mouse" && !lang.current) stop();
-            }}
-            onPointerCancel={stop}
-            onContextMenu={(e) => {
-              if (lang.current) e.preventDefault();
-            }}
-            onKeyDown={(e) => {
-              if (!geef || e.key !== "ArrowUp") return;
-              e.preventDefault();
-              setKies(true);
-            }}
-            data-meet="hartje"
-          >
-            {mijn && mijn !== LIKE ? (
-              <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>
-                {mijn}
-              </span>
-            ) : (
-              <Hart aan={!!mijn} maat={24} />
-            )}
-          </button>
-          {kies && geef ? (
-            <span className="kiezer op" role="menu" aria-label="Kies een emoji" data-meet="emoji-rij">
-              {DRAWER_EMOJI.map((e) => (
-                <button
-                  key={e}
-                  role="menuitemradio"
-                  aria-checked={mijn === e}
-                  aria-label={e}
-                  onClick={() => {
-                    stop();
-                    setKies(false);
-                    geef(e);
-                  }}
-                >
-                  {e}
-                </button>
-              ))}
-            </span>
-          ) : null}
-        </span>
+        <EmojiKiezer
+          mijn={mijn}
+          klik={p.doe.leuk}
+          kies={p.doe.emoji}
+          maat={24}
+          className="act"
+          titel={namen(p.hartjeVan)}
+          label={mijn && mijn !== LIKE ? `Jouw reactie: ${mijn}. Klik om terug te nemen` : "Vind ik leuk"}
+          op
+          meet="hartje"
+        />
         <button className="act" aria-label="Schrijf een reactie" onClick={reageer}>
           <Ballon maat={24} />
         </button>
@@ -515,7 +604,11 @@ function ReactieRij({
             <span className="cm-meta">
               {c.tijd ? <span>{c.tijd}</span> : null}
               {c.bewerkt ? <span>bewerkt</span> : null}
-              {c.hartjes ? <span>{c.hartjes === 1 ? "1 hartje" : `${c.hartjes} hartjes`}</span> : null}
+              {c.hartjes ? (
+                <span>
+                  {c.emoji?.some((e) => e !== LIKE) ? `${c.emoji.slice(0, 3).join("")} ${c.hartjes}` : c.hartjes === 1 ? "1 hartje" : `${c.hartjes} hartjes`}
+                </span>
+              ) : null}
               <button onClick={() => antwoord(c.id)}>Antwoord</button>
               {kanBewerken ? (
                 <button
@@ -533,9 +626,14 @@ function ReactieRij({
         )}
       </span>
       {p.doe.leukReactie && !bewerk ? (
-        <button className="cm-hart" aria-pressed={!!c.vindIkLeuk} aria-label="Vind deze reactie leuk" onClick={() => p.doe.leukReactie!(c.id)}>
-          <Hart aan={!!c.vindIkLeuk} maat={14} />
-        </button>
+        <EmojiKiezer
+          mijn={c.mijnEmoji ?? (c.vindIkLeuk ? LIKE : null)}
+          klik={() => p.doe.leukReactie!(c.id)}
+          kies={p.doe.emojiReactie ? (e) => p.doe.emojiReactie!(c.id, e) : undefined}
+          maat={14}
+          className="cm-hart"
+          label={c.mijnEmoji && c.mijnEmoji !== LIKE ? `Jouw reactie: ${c.mijnEmoji}. Klik om terug te nemen` : "Vind deze reactie leuk"}
+        />
       ) : null}
     </div>
   );

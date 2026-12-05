@@ -52,7 +52,14 @@ export type PendingComment = {
   status: "sending" | "failed";
 };
 
-export type CommentLikes = { count: number; liked: boolean };
+export type CommentLikes = {
+  count: number;
+  liked: boolean;
+  /** Jouw emoji op deze reactie (de laatste als je er vroeger meer gaf). */
+  mine: string | null;
+  /** De verschillende emoji die eronder staan, vaakst gegeven eerst. */
+  emojis: string[];
+};
 
 export function useComments({
   entityType,
@@ -101,7 +108,15 @@ export function useComments({
   const likesOf = useCallback(
     (id: string): CommentLikes => {
       const rows = likeRows[id] ?? [];
-      return { count: new Set(rows.map((r) => r.user_id)).size, liked: rows.some((r) => r.user_id === myUserId) };
+      const mijn = rows.filter((r) => r.user_id === myUserId);
+      const tel = new Map<string, number>();
+      for (const r of rows) tel.set(r.emoji, (tel.get(r.emoji) ?? 0) + 1);
+      return {
+        count: new Set(rows.map((r) => r.user_id)).size,
+        liked: mijn.length > 0,
+        mine: mijn.length ? mijn[mijn.length - 1].emoji : null,
+        emojis: Array.from(tel.entries()).sort((a, b) => b[1] - a[1]).map(([e]) => e),
+      };
     },
     [likeRows, myUserId],
   );
@@ -132,6 +147,29 @@ export function useComments({
       try {
         if (on) await clearMyCommentReactions(commentId, myUserId);
         else await toggleCommentReaction({ commentId, userId: myUserId, emoji: LIKE, on: false });
+      } catch {
+        setLikeOverride((o) => ({ ...o, [commentId]: current }));
+      }
+    },
+    [likeRows, myUserId],
+  );
+
+  /**
+   * Eén emoji per persoon, zoals op de bijdrage (Tom, 5 dec 2026: "met andere
+   * emoticons kunnen reageren"): een andere vervangt wat je gaf, dezelfde
+   * nog eens haalt hem weg.
+   */
+  const pickReaction = useCallback(
+    async (commentId: string, emoji: string) => {
+      const current = likeRows[commentId] ?? [];
+      const mijn = current.filter((r) => r.user_id === myUserId);
+      const had = mijn.length === 1 && mijn[0].emoji === emoji;
+      const zonderMij = current.filter((r) => r.user_id !== myUserId);
+      setLikeOverride((o) => ({ ...o, [commentId]: had ? zonderMij : [...zonderMij, { comment_id: commentId, user_id: myUserId, emoji }] }));
+      tick();
+      try {
+        if (mijn.length) await clearMyCommentReactions(commentId, myUserId);
+        if (!had) await toggleCommentReaction({ commentId, userId: myUserId, emoji, on: false });
       } catch {
         setLikeOverride((o) => ({ ...o, [commentId]: current }));
       }
@@ -338,6 +376,7 @@ export function useComments({
     likesOf,
     likersOf,
     toggleLike,
+    pickReaction,
     send,
     retry,
     discard,
