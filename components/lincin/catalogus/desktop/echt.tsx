@@ -428,6 +428,7 @@ export function GesprekkenDesktopEcht({
   stand,
   draad,
   gedeeld,
+  bel,
 }: {
   rijen: GesprekRij[];
   gekozen: string | null;
@@ -436,6 +437,8 @@ export function GesprekkenDesktopEcht({
   draad: ReactNode;
   /** Het gedeelde beeld van het open gesprek (uit `ChatDetail`, `onMedia`). */
   gedeeld?: AttachmentInfo[];
+  /** Bel het open gesprek (`ChatDetail`, `onBel`). */
+  bel?: () => void;
 }) {
   const k = useKader();
   const nav = useNav();
@@ -449,6 +452,7 @@ export function GesprekkenDesktopEcht({
         draad={<div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>{draad}</div>}
         gedeeld={gedeeld?.length ? <GedeeldeBeelden media={gedeeld} naam={rijen.find((r) => r.id === gekozen)?.naam ?? ""} /> : null}
         gedeeldAantal={gedeeld?.length}
+        bel={bel}
       />
     </DesktopPagina>
   );

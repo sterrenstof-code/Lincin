@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { replaceEmoticons } from "@/lib/emoji";
 
 import { EmojiLijst, useEmojiVoorstel } from "./EmojiVoorstel";
-import { Pic, Spec, Sq, klikbaar } from "./Delen";
+import { Camera, Pic, Spec, Sq, klikbaar } from "./Delen";
 
 /**
  * Gesprekken op desktop (gesprekken.png): links de lijst (340), in het midden
@@ -40,6 +40,7 @@ export function GesprekkenDesktop({
   invoer,
   gedeeld,
   gedeeldAantal,
+  bel,
 }: {
   rijen: GesprekRij[];
   gekozen: string | null;
@@ -54,6 +55,8 @@ export function GesprekkenDesktop({
   gedeeld?: ReactNode;
   /** Hoeveel er gedeeld is, rechts in de strook. */
   gedeeldAantal?: number;
+  /** Start een videogesprek met het open gesprek; zonder: geen belknop. */
+  bel?: () => void;
 }) {
   const g = rijen.find((r) => r.id === gekozen) ?? null;
   return (
@@ -111,6 +114,12 @@ export function GesprekkenDesktop({
                   ["Slot", "versleuteld"],
                 ]}
               />
+              {bel ? (
+                <button className="btn" style={{ marginLeft: "auto" }} onClick={bel} aria-label={`Bel ${g.naam}`} data-meet="bel">
+                  <Camera maat={20} />
+                  Bel
+                </button>
+              ) : null}
             </div>
             {draad}
             {invoer}
@@ -128,6 +137,12 @@ export function GesprekkenDesktop({
             <span className="T" style={{ alignSelf: "flex-start", fontSize: 38, overflowWrap: "anywhere" }}>
               {g.naam}
             </span>
+            {bel ? (
+              <button className="btn" style={{ alignSelf: "stretch", justifyContent: "center", height: 52, background: "var(--acc)", color: "#fff" }} onClick={bel}>
+                <Camera maat={20} />
+                Videogesprek starten
+              </button>
+            ) : null}
           </div>
         ) : null}
         {g && gedeeld !== null && gedeeld !== undefined ? (

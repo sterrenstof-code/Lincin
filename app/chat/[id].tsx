@@ -131,7 +131,7 @@ import { openLightbox } from "@/components/lincin/Lightbox";
 import { currentPlace, openPlace, placeCoords } from "@/lib/lincin/place";
 import { useImageSize } from "@/lib/lincin/ratio";
 import { prepareImageForUpload } from "@/lib/image-prep";
-import { Kop as CatKop, Meer } from "@/components/lincin/catalogus/Kop";
+import { Bel, Kop as CatKop, Meer } from "@/components/lincin/catalogus/Kop";
 import { useCatalogusDesktop } from "@/components/lincin/catalogus/desktop/weergave";
 import ChatsScreen from "@/app/(app)/chats";
 import { Naad } from "@/components/lincin/catalogus/Vak";
@@ -322,9 +322,12 @@ export function ChatDetail({
   id: idProp,
   embedded = false,
   onMedia,
+  onBel,
 }: {
   id?: string;
   embedded?: boolean;
+  /** Geeft de belfunctie door aan wie het gesprek inbedt (Catalogus op desktop: de belknop in de kop). */
+  onBel?: (bel: () => void) => void;
   /** Al het gedeelde beeld in de geladen berichten, nieuwste eerst (Catalogus op desktop, zijkolom). */
   onMedia?: (media: AttachmentInfo[]) => void;
 } = {}) {
@@ -1630,6 +1633,9 @@ export function ChatDetail({
       }
     }
   }
+  const startCallRef = useRef(startCall);
+  startCallRef.current = startCall;
+  useEffect(() => onBel?.(() => void startCallRef.current()), [onBel]);
   /** Bijdragen waar dit gesprek over ging — de strook "VERMELD". */
   const mentioned = useMemo(() => {
     const seen = new Map<string, PostRef>();
@@ -1891,7 +1897,12 @@ export function ChatDetail({
               ]}
               onMidden={onPressHeaderTitle}
               middenLabel={chat?.type === "group" ? "Leden en details van de groep" : "Profiel"}
-              rechts={<Meer onPress={() => (chat?.type === "group" ? router.push(`/group/${id}`) : onPressHeaderTitle())} />}
+              rechts={
+                <>
+                  <Bel onPress={startCall} />
+                  <Meer onPress={() => (chat?.type === "group" ? router.push(`/group/${id}`) : onPressHeaderTitle())} />
+                </>
+              }
             />
             <Naad />
           </View>

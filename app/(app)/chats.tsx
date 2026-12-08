@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AttachmentInfo } from "@/lib/api/messages";
 
 import { DashedTile } from "@/components/lincin/modern/Bento";
@@ -56,6 +56,11 @@ function ChatsMobile({ gekozen }: { gekozen?: string }) {
   const catalogusDesktop = useCatalogusDesktop();
   // Het gedeelde beeld van het open gesprek, voor de zijkolom (desktop).
   const [gedeeld, setGedeeld] = useState<AttachmentInfo[]>([]);
+  /** De belfunctie van het open gesprek (desktop): de knop staat in de kop, het belscherm in ChatDetail. */
+  const belRef = useRef<(() => void) | null>(null);
+  const zetBel = useCallback((f: () => void) => {
+    belRef.current = f;
+  }, []);
 
   const chats = useQuery({
     queryKey: ["chats", myUserId],
@@ -156,8 +161,9 @@ function ChatsMobile({ gekozen }: { gekozen?: string }) {
           gekozen={open}
           ongelezen={unread}
           stand={chats.isLoading ? t.loading : chats.isError ? t.failed : rows.length === 0 ? t.noFriendsYet : null}
-          draad={open ? <ChatDetail key={open} id={open} embedded onMedia={setGedeeld} /> : null}
+          draad={open ? <ChatDetail key={open} id={open} embedded onMedia={setGedeeld} onBel={zetBel} /> : null}
           gedeeld={gedeeld}
+          bel={() => belRef.current?.()}
         />
         {readMenu.sheet}
       </>

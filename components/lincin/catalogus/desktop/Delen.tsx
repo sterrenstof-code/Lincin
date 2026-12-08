@@ -75,6 +75,16 @@ export function Ballon({ maat = 22 }: { maat?: number }) {
   );
 }
 
+/** Een videocamera: bellen. */
+export function Camera({ maat = 22 }: { maat?: number }) {
+  return (
+    <svg aria-hidden="true" width={maat} height={maat} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round">
+      <path d="M3.5 7h12v10h-12z" />
+      <path d="M15.5 10.5 20.5 7.5v9l-5-3" />
+    </svg>
+  );
+}
+
 /** Hartje en reacties, zoals onder een stuk. */
 export function Acties({ hartjes, vindIkLeuk, reacties, leuk, reageer }: { hartjes: number; vindIkLeuk: boolean; reacties: number; leuk: () => void; reageer: () => void }) {
   return (

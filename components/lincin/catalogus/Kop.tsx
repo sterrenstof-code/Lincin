@@ -1,3 +1,4 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -93,6 +94,18 @@ export function Plus({ label = "Nieuwe bijdrage", klein = false, onPress }: { la
     <KopKnop label={label} onPress={onPress}>
       {/* Het + zit in Archivo 2 px onder het midden; zo staat het even hoog als ✳ ernaast. */}
       <Text style={{ ...letter(klein ? 400 : 200), fontSize: klein ? 22 : 26, color: c.inkt, transform: [{ translateY: -2 }] }}>+</Text>
+    </KopKnop>
+  );
+}
+
+/** Bellen in een open gesprek: een camera op een vlak in de accentkleur, zodat hij opvalt naast ⋯. */
+export function Bel({ onPress }: { onPress?: () => void }) {
+  const c = useCat();
+  return (
+    <KopKnop label="Videogesprek starten" onPress={onPress}>
+      <View style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: c.accent }}>
+        <Ionicons name="videocam" size={20} color="#fff" />
+      </View>
     </KopKnop>
   );
 }

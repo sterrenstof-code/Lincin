@@ -554,6 +554,7 @@ function DevPagina() {
             open: () => setGesprek(i),
           }))}
           gekozen={String(gesprek)}
+          bel={() => {}}
           ongelezen={gesprek === 0 ? GESPREKKEN.filter((x) => x.u).length : ongelezen}
           draad={
             <Berichten>
