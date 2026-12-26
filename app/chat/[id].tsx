@@ -130,6 +130,7 @@ import { Carousel } from "@/components/lincin/Carousel";
 import { openLightbox } from "@/components/lincin/Lightbox";
 import { currentPlace, openPlace, placeCoords } from "@/lib/lincin/place";
 import { useImageSize } from "@/lib/lincin/ratio";
+import { MAX_UPLOAD_BATCH } from "@/lib/lincin/compose";
 import { prepareImageForUpload } from "@/lib/image-prep";
 import { Bel, Kop as CatKop, Meer } from "@/components/lincin/catalogus/Kop";
 import { useCatalogusDesktop } from "@/components/lincin/catalogus/desktop/weergave";
@@ -287,6 +288,18 @@ async function preparePickedAsset(
   const renamed =
     filename && prepared.uri !== asset.uri && ext ? filename.replace(/\.[^.]+$/, "") + "." + ext : filename;
   return { uri: prepared.uri, mimeType, filename: renamed };
+}
+
+/**
+ * Een hele keuze klaarzetten, één voor één: vijftig telefoonfoto's tegelijk
+ * decoderen vraagt meer geheugen dan een iPhone een app gunt.
+ */
+async function preparePickedAssets(
+  assets: ImagePicker.ImagePickerAsset[]
+): Promise<{ uri: string; mimeType: string; filename?: string }[]> {
+  const out: { uri: string; mimeType: string; filename?: string }[] = [];
+  for (const a of assets) out.push(await preparePickedAsset(a));
+  return out;
 }
 
 /** Eén keer opnieuw proberen, na een korte pauze: een haperend netwerk herstelt vaak vanzelf. */
@@ -1326,10 +1339,11 @@ export function ChatDetail({
       quality: 0.85,
       allowsEditing: false,
       allowsMultipleSelection: true,
-      selectionLimit: 10,
+      selectionLimit: MAX_UPLOAD_BATCH,
     });
     if (result.canceled || !result.assets?.length) return;
-    setPendingImages(await Promise.all(result.assets.map(preparePickedAsset)));
+    if (result.assets.length > MAX_UPLOAD_BATCH) toast.error(`Hooguit ${MAX_UPLOAD_BATCH} tegelijk.`);
+    setPendingImages(await preparePickedAssets(result.assets.slice(0, MAX_UPLOAD_BATCH)));
     setPendingCaption("");
     setSelectedPendingIdx(0);
   }
@@ -1337,7 +1351,7 @@ export function ChatDetail({
   /**
    * Foto's en video's naar het gesprek slepen, of plakken (web). Ze komen in
    * hetzelfde voorbeeld als via + → Foto: je ziet ze, schrijft er iets bij en
-   * verstuurt. Wat er al klaarstond blijft staan; samen hooguit tien.
+   * verstuurt. Wat er al klaarstond blijft staan; samen hooguit vijftig.
    */
   const [slepen, setSlepen] = useState(false);
   // Het voorbeeld van foto's: op een breed scherm een venster in het midden,
@@ -1353,22 +1367,23 @@ export function ChatDetail({
     }
     if (sending) return;
     void (async () => {
-      const prepared = await Promise.all(
-        media.map((f) =>
-          preparePickedAsset({
-            uri: URL.createObjectURL(f),
-            mimeType: f.type,
-            fileName: f.name,
-            type: f.type.startsWith("video/") ? "video" : "image",
-            width: 0,
-            height: 0,
-          } as ImagePicker.ImagePickerAsset),
+      const prepared = await preparePickedAssets(
+        media.slice(0, MAX_UPLOAD_BATCH).map(
+          (f) =>
+            ({
+              uri: URL.createObjectURL(f),
+              mimeType: f.type,
+              fileName: f.name,
+              type: f.type.startsWith("video/") ? "video" : "image",
+              width: 0,
+              height: 0,
+            }) as ImagePicker.ImagePickerAsset,
         ),
       );
       setPendingImages((huidig) => {
         const samen = [...(huidig ?? []), ...prepared];
-        if (samen.length > 10) toast.error("Hooguit tien tegelijk.");
-        return samen.slice(0, 10);
+        if (samen.length > MAX_UPLOAD_BATCH) toast.error(`Hooguit ${MAX_UPLOAD_BATCH} tegelijk.`);
+        return samen.slice(0, MAX_UPLOAD_BATCH);
       });
       setSelectedPendingIdx((i) => (pendingImages?.length ? i : 0));
     })();

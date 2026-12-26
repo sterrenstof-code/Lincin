@@ -67,6 +67,7 @@ import { supabase } from "@/lib/supabase/client";
 import { usePageTitle } from "@/lib/page-title";
 import { useIsDesktop } from "@/lib/lincin/desktop";
 import { hhmm } from "@/lib/lincin/model";
+import { MAX_UPLOAD_BATCH } from "@/lib/lincin/compose";
 import { prepareImageForUpload } from "@/lib/image-prep";
 
 const LOCALE: Record<Lang, string> = { nl: "nl-BE", en: "en-GB", de: "de-DE" };
@@ -291,12 +292,14 @@ export default function EventDetailScreen() {
       quality: 0.85,
       allowsEditing: false,
       allowsMultipleSelection: true,
-      selectionLimit: 10,
+      selectionLimit: MAX_UPLOAD_BATCH,
     });
     if (result.canceled || result.assets.length === 0) return;
+    // Web kent `selectionLimit` niet: daar knippen we zelf af.
+    const assets = result.assets.slice(0, MAX_UPLOAD_BATCH);
 
     /**
-     * Tien foto's, en wat er gebeurde als er één omviel.
+     * Vijftig foto's, en wat er gebeurde als er één omviel.
      *
      * De lus zat in één `try`. Er stond bij dat "een fout op de vierde de
      * eerste drie niet ongedaan mag maken" — dat klopte, maar het probleem
@@ -315,10 +318,10 @@ export default function EventDetailScreen() {
      * 10" zegt hier meer dan een balk die tien keer opnieuw begint.
      */
     setUploading(true);
-    setUploadProgress({ done: 0, total: result.assets.length });
+    setUploadProgress({ done: 0, total: assets.length });
     setError(null);
     let failed = 0;
-    for (const [i, asset] of result.assets.entries()) {
+    for (const [i, asset] of assets.entries()) {
       try {
         // Foto's verkleind vóór de upload; een video gaat er onaangeroerd
         // door (lib/image-prep.ts laat hem ook zelf met rust).
@@ -353,10 +356,10 @@ export default function EventDetailScreen() {
       // is dit onderdeel al ontkoppeld, en een `setState` daarna is een
       // update op iets wat er niet meer is.
       if (cancelledRef.current) return;
-      setUploadProgress({ done: i + 1, total: result.assets.length });
+      setUploadProgress({ done: i + 1, total: assets.length });
     }
 
-    const ok = result.assets.length - failed;
+    const ok = assets.length - failed;
     if (failed > 0) {
       setError(
         (prev) =>
