@@ -72,6 +72,10 @@ function EventsMobile() {
     const m = new Map((people.data ?? []).map((p) => [p.id, displayName(p)]));
     return (id: string) => (id === myUserId ? t.me.toLowerCase() : m.get(id) ?? "linc");
   }, [people.data, myUserId, t.me]);
+  const handleOf = useMemo(() => {
+    const m = new Map((people.data ?? []).map((p) => [p.id, p.username]));
+    return (id: string) => m.get(id) ?? null;
+  }, [people.data]);
   const byEvent = useMemo(() => {
     const m = new Map<string, EventRsvp[]>();
     for (const r of rsvp.rsvps) m.set(r.event_id, [...(m.get(r.event_id) ?? []), r]);
@@ -103,6 +107,7 @@ function EventsMobile() {
         live,
         past: isPast,
         host: e.is_host ? t.me : nameOf(e.host_user_id),
+        hostUsername: handleOf(e.host_user_id),
         going: (byEvent.get(e.id) ?? []).filter((r) => r.status === "yes").map((r) => nameOf(r.user_id)),
         mine: rsvpMine(e.id),
         onAnswer: (s) => rsvpAnswer(e.id, s),
@@ -114,7 +119,7 @@ function EventsMobile() {
       pastTiles: past.map((e) => tile(e, false, true)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, t, lang, router, nameOf, byEvent, rsvpMine, rsvpAnswer, events.dataUpdatedAt]);
+  }, [data, t, lang, router, nameOf, handleOf, byEvent, rsvpMine, rsvpAnswer, events.dataUpdatedAt]);
   const planNew = useCallback(() => router.push("/event-create"), [router]);
   const waiting = data.reduce((n, e) => n + (e.is_host ? e.pending_requests_count : 0), 0);
   const state = events.isLoading ? t.loading : events.isError ? t.failed : null;
@@ -232,6 +237,7 @@ function tileData(
     live: boolean;
     past: boolean;
     host: string;
+    hostUsername: string | null;
     going: string[];
     mine: RsvpStatus | null;
     onAnswer: (s: RsvpStatus | null) => void;
@@ -257,6 +263,7 @@ function tileData(
     day: String(start.getDate()).padStart(2, "0"),
     month: start.toLocaleDateString(LOCALE[lang], { month: "short" }).replace(".", ""),
     by: o.host,
+    byUsername: o.hostUsername,
     when,
     title: e.name,
     sub: `${place ? `${place} · ` : ""}${who}${e.contributions_count ? ` · ${e.contributions_count} foto's` : ""}`,

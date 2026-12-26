@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 
-import { KleineActies, ONTWERP_HOOGTE, Pic, Spec, klikbaar, useVenster } from "./Delen";
+import { KleineActies, NaarProfiel, ONTWERP_HOOGTE, Pic, Spec, klikbaar, useVenster } from "./Delen";
 import { useDoel } from "./naarMidden";
 import type { DStuk, Weergave } from "./typen";
 
@@ -146,7 +146,7 @@ export function Wand({
                 </span>
                 <Spec
                   rijen={[
-                    ["Wie", s.wie],
+                    ["Wie", <NaarProfiel key="wie" naam={s.wie} gebruiker={s.wieGebruiker} />],
                     ["Soort", s.soort],
                   ]}
                 />

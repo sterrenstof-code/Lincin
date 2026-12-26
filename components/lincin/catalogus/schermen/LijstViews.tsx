@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 
+import { openProfile } from "@/lib/lincin/desktop";
+
 import { Band, Knop, MetNaam, OnderstreeptTekst } from "../Delen";
 import { Kaartje, type Regel } from "../Kaartje";
 import { Kop, Meldingen, Plus, TekstKnop } from "../Kop";
@@ -213,6 +215,8 @@ export type MeldingRij = {
   id: string;
   linc: LincBeeld;
   naam: string;
+  /** De gebruikersnaam van wie het deed: beeld en naam gaan naar het profiel. */
+  gebruiker?: string | null;
   rest: string;
   tijd: string;
   nieuw: boolean;
@@ -244,9 +248,18 @@ export function MeldingenView({
             label={`${m.naam}${m.rest}, ${m.tijd}${m.nieuw ? ", nieuw" : ""}`}
             style={{ flexDirection: "row", columnGap: 12, paddingTop: 14, paddingHorizontal: 12, paddingBottom: m.keuze ? 12 : 14 }}
           >
-            <Linc maat={44} letterMaat={14} {...m.linc} />
+            {m.gebruiker ? (
+              <Pressable accessibilityRole="link" accessibilityLabel={`Profiel van ${m.naam}`} onPress={(e) => {
+                  e.stopPropagation();
+                  openProfile(m.gebruiker!);
+                }} hitSlop={4}>
+                <Linc maat={44} letterMaat={14} {...m.linc} />
+              </Pressable>
+            ) : (
+              <Linc maat={44} letterMaat={14} {...m.linc} />
+            )}
             <View style={{ flex: 1, minWidth: 0, rowGap: 8 }}>
-              <MetNaam naam={m.naam} rest={m.rest} />
+              <MetNaam naam={m.naam} rest={m.rest} gebruiker={m.gebruiker} />
             </View>
             <View style={{ alignItems: "flex-end", rowGap: 8 }}>
               <Text style={[kaartjeTekst, { color: c.label }]}>{m.tijd}</Text>

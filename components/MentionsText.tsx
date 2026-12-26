@@ -1,10 +1,11 @@
-import { useRouter } from "expo-router";
 import { Fragment } from "react";
-import { Text, type TextProps } from "react-native";
+import { Text, type GestureResponderEvent, type TextProps } from "react-native";
 
+import { openProfile } from "@/lib/lincin/desktop";
 import { openExternal } from "@/lib/safe-url";
 
-const MENTION_REGEX = /@([a-z0-9._]{3,32})/gi;
+// Niet op een punt eindigen: "zie @tom." is @tom aan het eind van een zin.
+const MENTION_REGEX = /@([a-z0-9._]{2,31}[a-z0-9_])/gi;
 const URL_REGEX = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
 // Leestekens die vaak direct na een URL staan en er niet bij horen
 const TRAILING_PUNCT = /[.,;:!?)\]}>'"]+$/;
@@ -77,7 +78,6 @@ export function MentionsText({
   otherClass?: string;
   isMine?: boolean;
 } & TextProps) {
-  const router = useRouter();
   const parts = tokenize(text);
   /**
    * Een genoemde naam is vet, geen link in een andere kleur. Blauw is in
@@ -92,11 +92,28 @@ export function MentionsText({
     <Text {...rest} className={className} selectable>
       {parts.map((part, i) =>
         part.type === "mention" ? (
-          <Text key={i} onPress={() => router.push(`/user/${part.value}`)} className={mentionClass}>
+          <Text
+            key={i}
+            // Een naam in een bubbel of kaart neemt zelf de tik: niet ook de bubbel selecteren of de bijdrage openen.
+            onPress={(e: GestureResponderEvent) => {
+              e?.stopPropagation?.();
+              openProfile(part.value.toLowerCase());
+            }}
+            accessibilityRole="link"
+            accessibilityLabel={`Profiel van @${part.value}`}
+            className={mentionClass}
+          >
             @{part.value}
           </Text>
         ) : part.type === "url" ? (
-          <Text key={i} onPress={() => openUrl(part.value)} className={urlClass}>
+          <Text
+            key={i}
+            onPress={(e: GestureResponderEvent) => {
+              e?.stopPropagation?.();
+              openUrl(part.value);
+            }}
+            className={urlClass}
+          >
             {part.value}
           </Text>
         ) : (

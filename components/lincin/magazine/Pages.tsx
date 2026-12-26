@@ -22,6 +22,8 @@ import { MagazineHead, Spread, SpreadCaption, SpreadKicker, SpreadTitle } from "
 // Meldingen: rijen met de bouwstenen van de omslag.
 import { AvatarPhoto } from "@/components/lincin/AvatarPhoto";
 import { OMSLAG } from "@/lib/design/theme";
+import { openProfile } from "@/lib/lincin/desktop";
+import { Mentions, NameLink } from "../ui";
 import { Black, Label, LabelLink, RedDot } from "./Omslag";
 
 /**
@@ -405,6 +407,8 @@ export type NoteSpreadData = {
   /** De foto van wie het deed; zonder foto blijft de initiaal staan. */
   avatarUrl?: string | null;
   by: string;
+  /** Voor de tik op naam of avatar: naar het profiel. */
+  byUsername?: string | null;
   text: string;
   when: string;
   no: string;
@@ -521,7 +525,12 @@ const NoteRow = memo(function NoteRow({ n, scheme }: { n: NoteSpreadData; scheme
         backgroundColor: n.unread || pressed ? color("paper2") : "transparent",
       })}
     >
-      <View
+      {/* Avatar en naam openen het profiel; de rest van de rij de melding. */}
+      <Pressable
+        accessibilityRole={n.byUsername ? "link" : undefined}
+        accessibilityLabel={n.byUsername ? `Profiel van ${n.by}` : undefined}
+        disabled={!n.byUsername}
+        onPress={n.byUsername ? () => openProfile(n.byUsername!) : undefined}
         style={{
           flexShrink: 0,
           width: 30,
@@ -535,12 +544,12 @@ const NoteRow = memo(function NoteRow({ n, scheme }: { n: NoteSpreadData; scheme
       >
         <Text style={{ ...sans(700), fontSize: 12, lineHeight: 15, color: fc.ink }}>{initial}</Text>
         <AvatarPhoto url={n.avatarUrl} size={30} />
-      </View>
+      </Pressable>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
           {n.by ? (
             <Text numberOfLines={1} style={{ ...sans(700), fontSize: 12, lineHeight: 16, color: color("ink"), flexShrink: 1 }}>
-              {n.by}
+              <NameLink name={n.by} username={n.byUsername} />
             </Text>
           ) : (
             <View />
@@ -549,7 +558,9 @@ const NoteRow = memo(function NoteRow({ n, scheme }: { n: NoteSpreadData; scheme
             {n.when}
           </Label>
         </View>
-        <Text style={{ ...serif(), fontSize: 18, lineHeight: 22.5, color: color("ink") }}>{n.text}</Text>
+        <Text style={{ ...serif(), fontSize: 18, lineHeight: 22.5, color: color("ink") }}>
+          <Mentions text={n.text} />
+        </Text>
       </View>
       {/* Altijd een vakje van 8 rechts, zodat gelezen en ongelezen rijen
           even breed tekst hebben en niet verspringen na een tik. */}

@@ -50,24 +50,24 @@ export function FeedCatalogus() {
       voorwerp: <CardVoorwerp card={c} plek={breed ? "uitgelicht" : "vak"} />,
       regels: breed
         ? [
-            { label: "Wie", waarde: c.authorName },
+            { label: "Wie", waarde: c.authorName, profiel: c.authorUsername },
             { label: "Soort", waarde: `${c.kind} · uitgelicht` },
             { label: "Datum", waarde: datumVan(c) },
             { label: "Reacties", waarde: String(c.commentCount) },
           ]
         : [
-            { label: "Wie", waarde: c.authorName },
+            { label: "Wie", waarde: c.authorName, profiel: c.authorUsername },
             { label: "Titel", waarde: titelVan(c) },
             { label: "Datum", waarde: datumVan(c) },
           ],
       regelsKort: breed
         ? [
-            { label: "Wie", waarde: c.authorName },
+            { label: "Wie", waarde: c.authorName, profiel: c.authorUsername },
             { label: "Soort", waarde: `${c.kind} · uitgelicht` },
             { label: "Datum", waarde: datumVan(c) },
           ]
         : [
-            { label: "Wie", waarde: c.authorName },
+            { label: "Wie", waarde: c.authorName, profiel: c.authorUsername },
             { label: "Titel", waarde: titelVan(c) },
           ],
       breed,

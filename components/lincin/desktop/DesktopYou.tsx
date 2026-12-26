@@ -16,7 +16,7 @@ import { useLang, useT } from "@/lib/i18n";
 import { displayName, fromPost, shortAgo, timeLabel, type CardPost } from "@/lib/lincin/model";
 import { useClearNotificationsOnVisit } from "@/lib/lincin/unread";
 
-import { DesktopShell } from "./Shell";
+import { DesktopShell, ProfileName, ProfileTap } from "./Shell";
 import { Black } from "../magazine/Omslag";
 import { AccountBand, LincsColumn, NotesColumn, SettingsColumn } from "./YouAccount";
 
@@ -136,7 +136,12 @@ export function DesktopYou() {
               <View style={{ width: 6, alignSelf: "stretch", backgroundColor: r.fc.fill }} />
               <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                 <Text style={magLabel(9, r.n.read ? dim : color("red"))}>
-                  {r.by ? `${r.by} · ` : ""}
+                  {r.by ? (
+                    <>
+                      <ProfileName username={r.n.actor?.username} name={r.by} />
+                      {" · "}
+                    </>
+                  ) : null}
                   {r.when}
                 </Text>
                 <Text style={[serif(), { fontSize: 21, lineHeight: 23, color: ink }]}>{r.text}</Text>
@@ -153,16 +158,22 @@ export function DesktopYou() {
                 { padding: 12, borderRadius: 14, backgroundColor: r.n.read ? "transparent" : color("paper") },
               ]}
             >
-              <View
+              <ProfileTap
+                username={r.by ? r.n.actor?.username : null}
+                name={r.by}
                 style={[
                   { width: 44, height: 44, backgroundColor: r.fc.fill, alignItems: "center", justifyContent: "center" },
                   { borderRadius: 22 },
                 ]}
               >
                 <Text style={[sans(700), { fontSize: 14, lineHeight: 17, color: r.fc.ink }]}>{r.initial}</Text>
-              </View>
+              </ProfileTap>
               <Text style={[sans(), { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 20, color: ink }]}>
-                {r.by ? <Text style={sans(700)}>{r.by} </Text> : null}
+                {r.by ? (
+                  <Text style={sans(700)}>
+                    <ProfileName username={r.n.actor?.username} name={r.by} />{" "}
+                  </Text>
+                ) : null}
                 {r.text}
               </Text>
               <Text style={meta(8.5, r.n.read ? dim : color("red"), 500)}>{r.when}</Text>

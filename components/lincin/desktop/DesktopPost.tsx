@@ -11,6 +11,7 @@ import { isLightboxOpen, openLightbox } from "@/components/lincin/Lightbox";
 import { Media, useDoubleTap } from "@/components/lincin/Media";
 import { MentionSuggestions } from "@/components/lincin/MentionSuggest";
 import { CommentList } from "@/components/lincin/post/Comments";
+import { MentionsText } from "@/components/MentionsText";
 import { ActionRow, EmojiDrawer, LikedBy, LikesPanel, HeartBurst } from "@/components/lincin/post/Reactions";
 import { PrivateSheet, type PrivateTarget } from "@/components/lincin/PrivateSheet";
 import type { EntityComment } from "@/lib/api/entity-comments";
@@ -21,7 +22,7 @@ import { ON_DARK, OMSLAG, RASTER, color, friendColor, hueFor, useHueChoices, use
 import { mono, sans, serif } from "@/lib/design/type";
 import { useLang, useT } from "@/lib/i18n";
 import { useComments } from "@/lib/lincin/comments";
-import { COMMENTS_W } from "@/lib/lincin/desktop";
+import { COMMENTS_W, openProfile } from "@/lib/lincin/desktop";
 import { useDraft } from "@/lib/lincin/drafts";
 import { usePostLikes } from "@/lib/lincin/likes";
 import { displayName, fromPost, hhmm, timeLabel } from "@/lib/lincin/model";
@@ -34,7 +35,7 @@ import { markSeen } from "@/lib/read-state";
 import { useToast } from "@/lib/toast";
 
 import { Black, SerifLink, lh } from "../magazine/Omslag";
-import { CloseBox, DesktopShell, MonoLink, TopBar } from "./Shell";
+import { CloseBox, DesktopShell, MonoLink, ProfileName, TopBar } from "./Shell";
 
 /**
  * Een bijdrage op desktop (desktop-*-home.dc.html, BIJDRAGE; handoff 23 sep).
@@ -192,7 +193,9 @@ export function DesktopPost({ id }: { id: string }) {
   const modern = th === "modern";
   const mag = th === "magazine";
   const stageH = 620;
-  const meta = `№ ${number ?? "—"} · ${authorName} · ${card.kind} · ${timeLabel(p.created_at, t, lang)}`;
+  const rest = ` · ${card.kind} · ${timeLabel(p.created_at, t, lang)}`;
+  // De naam van de maker gaat naar diens profiel.
+  const authorLink = <ProfileName username={p.author?.username} name={authorName} />;
   const privTarget = (): PrivateTarget => ({ friendId: p.user_id, friendName: authorName, quote: card.caption || card.title, postId: p.id, postTitle: card.title });
   const lbl = (size: number, c: string, spacing = size * 0.16): TextStyle =>
     mag
@@ -370,10 +373,14 @@ export function DesktopPost({ id }: { id: string }) {
     >
       {mag ? (
         <Text style={lbl(11, ink)}>
-          {authorName} · {card.kind} · {timeLabel(p.created_at, t, lang)}
+          {authorLink}
+          {rest}
         </Text>
       ) : (
-        <Text style={lbl(9, dim)}>{meta}</Text>
+        <Text style={lbl(9, dim)}>
+          № {number ?? "—"} · {authorLink}
+          {rest}
+        </Text>
       )}
       {editing ? (
         <View style={{ maxWidth: 720 }}>
@@ -390,26 +397,23 @@ export function DesktopPost({ id }: { id: string }) {
             {card.title}
           </Text>
           {card.caption ? (
-            <Text
+            <MentionsText
+              text={card.caption}
               style={[
                 sans(400),
                 { maxWidth: 760, fontSize: 20, lineHeight: modern ? 28 : 29, color: modern ? dim : ink },
               ]}
-            >
-              {card.caption}
-            </Text>
+            />
           ) : null}
           {card.body && card.body !== card.caption ? (
-            <Text selectable style={[mag ? serif() : sans(), { maxWidth: 640, fontSize: modern ? 20 : mag ? 21 : 15, lineHeight: modern ? 28 : mag ? 29 : 23, color: mag ? color("inkSoft") : dim }]}>
-              {card.body}
-            </Text>
+            <MentionsText text={card.body} style={[mag ? serif() : sans(), { maxWidth: 640, fontSize: modern ? 20 : mag ? 21 : 15, lineHeight: modern ? 28 : mag ? 29 : 23, color: mag ? color("inkSoft") : dim }]} />
           ) : null}
         </>
       )}
       {reactRow}
       {p.author?.username ? (
         <View style={{ flexDirection: "row" }}>
-          <MonoLink label={`${t.profileOf} ${authorName} →`} active onPress={() => router.push(`/user/${p.author!.username}` as never)} />
+          <MonoLink label={`${t.profileOf} ${authorName} →`} active onPress={() => openProfile(p.author!.username)} />
         </View>
       ) : null}
     </View>

@@ -10,7 +10,7 @@ import { CommentList, CommentScrollProvider, CommentsHead, useCommentScroll } fr
 import { Media } from "@/components/lincin/Media";
 import { PrivateSheet, type PrivateTarget } from "@/components/lincin/PrivateSheet";
 import { useFeedCard } from "@/components/lincin/feed/useFeed";
-import { BORDER, Box, GUTTER, Mono, Serif, VerticalLabel, line } from "@/components/lincin/ui";
+import { BORDER, Box, GUTTER, Mentions, Mono, Serif, VerticalLabel, line } from "@/components/lincin/ui";
 import type { EntityComment } from "@/lib/api/entity-comments";
 import { useModeration } from "@/lib/lincin/moderation";
 import { deletePost, getPost, type PostWithAuthor } from "@/lib/api/posts";
@@ -284,7 +284,7 @@ export function PostScreen({ id: idProp, embedded = false }: { id?: string; embe
                         {fullText ? (
                           <View style={{ flex: 1, backgroundColor: color("paper2"), paddingVertical: 16, paddingHorizontal: 18 }}>
                             <Serif variant="quote" selectable>
-                              {card.media.kind === "tekst" ? card.media.text : ""}
+                              {card.media.kind === "tekst" ? <Mentions text={card.media.text} /> : ""}
                             </Serif>
                           </View>
                         ) : (
@@ -331,10 +331,14 @@ export function PostScreen({ id: idProp, embedded = false }: { id?: string; embe
                       {card.title}
                     </Text>
                     {card.caption ? (
-                      <Text style={[serif(true), { fontSize: 18, lineHeight: 23, color: modern ? color("ink", "inkDim") : fc.ink }]}>{card.caption}</Text>
+                      <Text style={[serif(true), { fontSize: 18, lineHeight: 23, color: modern ? color("ink", "inkDim") : fc.ink }]}>
+                        <Mentions text={card.caption} />
+                      </Text>
                     ) : null}
                     {p.body_text && card.media.kind !== "tekst" && p.body_text.trim() !== (p.caption ?? "").trim() ? (
-                      <Text style={[serif(), { fontSize: 17, lineHeight: 23, color: modern ? color("ink") : fc.ink }]}>{p.body_text}</Text>
+                      <Text style={[serif(), { fontSize: 17, lineHeight: 23, color: modern ? color("ink") : fc.ink }]}>
+                        <Mentions text={p.body_text} />
+                      </Text>
                     ) : null}
                   </>
                 )}

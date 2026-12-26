@@ -17,7 +17,7 @@ import { useLang, useT } from "@/lib/i18n";
 import { useChatPreviews } from "@/lib/chat-preview";
 import { displayName, shortAgo } from "@/lib/lincin/model";
 import { DesktopChats } from "@/components/lincin/desktop/DesktopChats";
-import { bewaarLaatsteGesprek, openThread, pickThread, useIsDesktop } from "@/lib/lincin/desktop";
+import { bewaarLaatsteGesprek, openProfile, openThread, pickThread, useIsDesktop } from "@/lib/lincin/desktop";
 import { GesprekkenDesktopEcht } from "@/components/lincin/catalogus/desktop/echt";
 import { useCatalogusDesktop } from "@/components/lincin/catalogus/desktop/weergave";
 import { ChatDetail } from "@/app/chat/[id]";
@@ -148,7 +148,12 @@ function ChatsMobile({ gekozen }: { gekozen?: string }) {
     return (
       <>
         <GesprekkenDesktopEcht
-          rijen={rows.map((r) => ({
+          rijen={rows.map((r) => {
+            // Wie rechts en boven het gesprek staat: zijn profiel (een groep: de groepsinfo).
+            const c = list.find((x) => x.id === r.key);
+            const ander = c ? (c.type === "group" ? null : otherMember(c, myUserId)) : withoutChat.find((f) => f.id === r.key)?.other;
+            const profiel = c?.type === "group" ? () => router.push(`/group/${c.id}` as never) : ander?.username ? () => openProfile(ander.username) : undefined;
+            return {
             id: r.key,
             naam: r.name,
             regel: r.preview,
@@ -157,7 +162,9 @@ function ChatsMobile({ gekozen }: { gekozen?: string }) {
             linc: { beeld: r.avatarUrl, kleur: hueKleur(r.hue), initiaal: r.initial },
             // Op /chat/[id] wisselt een gesprek alleen de parameter; een linc zonder gesprek maakt er eerst een.
             open: () => (gekozen && list.some((c) => c.id === r.key) ? router.setParams({ id: r.key }) : r.onPress()),
-          }))}
+            profiel,
+            };
+          })}
           gekozen={open}
           ongelezen={unread}
           stand={chats.isLoading ? t.loading : chats.isError ? t.failed : rows.length === 0 ? t.noFriendsYet : null}

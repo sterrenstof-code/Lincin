@@ -13,6 +13,7 @@ import { confirm } from "@/lib/confirm";
 import { color, friendColor, hueFor, useHueChoices, useScheme, useThemeSpec, OMSLAG } from "@/lib/design/theme";
 import { sans, serif } from "@/lib/design/type";
 import { useLang, useT } from "@/lib/i18n";
+import { openProfile } from "@/lib/lincin/desktop";
 import type { CommentsModel, PendingComment } from "@/lib/lincin/comments";
 import { displayName, relTime } from "@/lib/lincin/model";
 import { useToast } from "@/lib/toast";
@@ -372,6 +373,10 @@ function Item({
   );
 
   const edited = c.edited_at ? ` · ${t.edited}` : "";
+  // Naam en avatar openen het profiel; de rest van de reactie blijft vasthouden-voor-menu.
+  const username = author?.username;
+  const toProfile = username ? () => openProfile(username) : undefined;
+  const profileLink = username ? { accessibilityRole: "link" as const, accessibilityLabel: `Profiel van ${displayName(author)}` } : null;
 
   return (
     <Pressable
@@ -388,12 +393,14 @@ function Item({
         ...(isWeb ? ({ transitionProperty: "background-color", transitionDuration: "600ms" } as object) : null),
       }}
     >
-      <PersonDot id={c.user_id} name={name} url={author?.avatar_url} size={avatar} />
+      <Pressable {...profileLink} disabled={!toProfile} onPress={toProfile} hitSlop={6} style={[{ alignSelf: "flex-start" }, toProfile ? pointer : null]}>
+        <PersonDot id={c.user_id} name={name} url={author?.avatar_url} size={avatar} />
+      </Pressable>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         {variant === "mobile" ? (
           <>
             <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-              <Text numberOfLines={1} style={[sans(700), { flexShrink: 1, fontSize: 12, lineHeight: 16, color: color("ink") }]}>
+              <Text {...profileLink} onPress={toProfile} numberOfLines={1} style={[sans(700), { flexShrink: 1, fontSize: 12, lineHeight: 16, color: color("ink") }]}>
                 {name}
               </Text>
               <Text style={[sans(500), { fontSize: 10, lineHeight: 13, letterSpacing: 1, textTransform: "uppercase", color: color("ink", "inkDim") }]}>
@@ -424,7 +431,9 @@ function Item({
               body
             ) : (
               <Text style={textStyle}>
-                <Text style={[sans(700), { fontSize: small ? 13 : 14, color: color("ink") }]}>{name} </Text>
+                <Text {...profileLink} onPress={toProfile} style={[sans(700), { fontSize: small ? 13 : 14, color: color("ink") }]}>
+                  {name}{" "}
+                </Text>
                 <MentionsText text={c.body} style={textStyle} />
               </Text>
             )}

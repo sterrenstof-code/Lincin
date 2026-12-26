@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 
+import { MentionsText } from "@/components/MentionsText";
+
 import { Band, Knop } from "../Delen";
 import { Kaartje, type Regel } from "../Kaartje";
 import { Kop } from "../Kop";
@@ -113,7 +115,7 @@ export function EventView({
             {titelTekst}
           </Text>
           <Kaartje regels={regels} />
-          {omschrijving ? <Text style={[tekst(15, 400, 1.35), { color: c.inkt }]}>{omschrijving}</Text> : null}
+          {omschrijving ? <MentionsText text={omschrijving} style={[tekst(15, 400, 1.35), { color: c.inkt }]} /> : null}
         </View>
       </Band>
 

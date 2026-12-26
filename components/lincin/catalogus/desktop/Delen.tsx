@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { tokenize } from "@/components/MentionsText";
+import { openProfile } from "@/lib/lincin/desktop";
 import { openExternal } from "@/lib/safe-url";
 
 import type { DStuk } from "./typen";
@@ -143,6 +144,39 @@ export function useVenster(): { b: number; h: number } {
  * schaalt een voorwerp mee, zodat de verhoudingen blijven.
  */
 export const ONTWERP_HOOGTE = 900;
+
+/**
+ * Een naam die naar het profiel gaat, ook binnen een vak dat zelf een link is
+ * (daarom een span en geen <a>). De klik gaat niet door naar het vak.
+ */
+export function NaarProfiel({ naam, gebruiker, children }: { naam: string; gebruiker?: string | null; children?: ReactNode }) {
+  if (!gebruiker) return <>{children ?? naam}</>;
+  const open = () => openProfile(gebruiker);
+  return (
+    <span
+      className={children ? "naarprofiel beeld" : "naarprofiel"}
+      role="link"
+      tabIndex={0}
+      aria-label={`Profiel van ${naam}`}
+      data-gebruiker={gebruiker}
+      style={children ? { cursor: "pointer", alignSelf: "center" } : { cursor: "pointer" }}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        open();
+      }}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") {
+          e.preventDefault();
+          open();
+        }
+      }}
+    >
+      {children ?? naam}
+    </span>
+  );
+}
 
 /**
  * Tekst met klikbare @namen (naar het profiel) en links, zoals `MentionsText`

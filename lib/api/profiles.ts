@@ -113,7 +113,7 @@ export async function getProfilesByUsernames(usernames: string[]): Promise<Profi
 /** De handles die in een tekst genoemd worden, zonder de @. */
 export function mentionedUsernames(text: string | null | undefined): string[] {
   if (!text) return [];
-  return Array.from(text.matchAll(/@([a-z0-9._]{3,32})/gi)).map((m) => m[1].toLowerCase());
+  return Array.from(text.matchAll(/@([a-z0-9._]{2,31}[a-z0-9_])/gi)).map((m) => m[1].toLowerCase());
 }
 
 export async function getProfile(userId: string): Promise<Profile | null> {

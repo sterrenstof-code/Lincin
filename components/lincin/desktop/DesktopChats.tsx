@@ -132,6 +132,8 @@ function ThreadHead({ chatId }: { chatId: string }) {
       ? () => router.push(`/user/${other.username}` as never)
       : null;
   const profLabel = `${isGroup ? t.group : t.scrProfile} →`;
+  // Ook de naam en het beeld zelf openen het profiel (of de groep).
+  const naamLabel = isGroup ? name : `Profiel van ${name}`;
   const ink = color("ink");
 
   if (spec.id === "magazine") {
@@ -139,7 +141,13 @@ function ThreadHead({ chatId }: { chatId: string }) {
       <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 16, paddingTop: 26, paddingHorizontal: 30, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: color("ink", "postRule") }}>
         <View style={{ gap: 8, flexShrink: 1 }}>
           {sub ? <Text style={[sans(700), { fontSize: 10, lineHeight: 13, letterSpacing: 1, textTransform: "uppercase", color: color("ink", "inkDim") }]}>{sub}</Text> : null}
-          <Text numberOfLines={1} style={[serif(), { fontSize: 52, lineHeight: 48, letterSpacing: -1.04, color: ink }]}>
+          <Text
+            numberOfLines={1}
+            accessibilityRole={goProfile ? "link" : undefined}
+            accessibilityLabel={goProfile ? naamLabel : undefined}
+            onPress={goProfile ?? undefined}
+            style={[serif(), { fontSize: 52, lineHeight: 48, letterSpacing: -1.04, color: ink }]}
+          >
             {name}
           </Text>
         </View>
@@ -153,11 +161,23 @@ function ThreadHead({ chatId }: { chatId: string }) {
   }
   return (
     <View style={{ borderRadius: RASTER.tileRadius, paddingVertical: 14, paddingRight: 14, paddingLeft: 16, flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: pageTint(fc.fill, scheme, { light: 0.22, dark: 0.2 }) }}>
-      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: fc.fill, alignItems: "center", justifyContent: "center" }}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={naamLabel}
+        disabled={!goProfile}
+        onPress={goProfile ?? undefined}
+        style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: fc.fill, alignItems: "center", justifyContent: "center" }}
+      >
         <Text style={[sans(700), { fontSize: 17, lineHeight: 20, color: fc.ink }]}>{name.slice(0, 1).toUpperCase()}</Text>
-      </View>
+      </Pressable>
       <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-        <Text numberOfLines={1} style={[sans(500), { fontSize: 26, lineHeight: 28, letterSpacing: -0.8, color: ink }]}>
+        <Text
+          numberOfLines={1}
+          accessibilityRole={goProfile ? "link" : undefined}
+          accessibilityLabel={goProfile ? naamLabel : undefined}
+          onPress={goProfile ?? undefined}
+          style={[sans(500), { fontSize: 26, lineHeight: 28, letterSpacing: -0.8, color: ink }]}
+        >
           {name}
         </Text>
         {sub ? <Text style={[mono(500), { fontSize: 8.5, lineHeight: 11, letterSpacing: 1.36, textTransform: "uppercase", color: color("ink", "inkDim") }]}>{sub}</Text> : null}

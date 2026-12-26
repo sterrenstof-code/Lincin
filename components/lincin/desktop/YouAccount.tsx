@@ -16,6 +16,7 @@ import { displayName, shortAgo } from "@/lib/lincin/model";
 import { useToast } from "@/lib/toast";
 
 import { Black, Label, LabelLink, RedDot, SEAM, Ser } from "../magazine/Omslag";
+import { ProfileName, ProfileTap } from "./Shell";
 
 /**
  * Jij op desktop, Magazine (desktop-magazine-pages.dc.html, page='jij'):
@@ -163,7 +164,12 @@ export function NotesColumn({
               <View style={{ width: 6, alignSelf: "stretch", backgroundColor: fc.fill }} />
               <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                 <Label size={10} color={n.read ? dim : color("red")}>
-                  {by ? `${by} · ` : ""}
+                  {by ? (
+                    <>
+                      <ProfileName username={n.actor?.username} name={by} />
+                      {" · "}
+                    </>
+                  ) : null}
                   {shortAgo(n.created_at, t, lang)}
                 </Label>
                 <Ser size={20} f={1.1}>
@@ -242,14 +248,14 @@ export function LincsColumn({ myUserId, friendships }: { myUserId: string; frien
             const ok = !!letIn[f.id];
             return (
               <View key={f.id} style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: rule }}>
-                <View style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: ink, alignItems: "center", justifyContent: "center" }}>
+                <ProfileTap username={f.other.username} name={displayName(f.other)} style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: ink, alignItems: "center", justifyContent: "center" }}>
                   <Ser size={18} f={1}>
                     {initial(f)}
                   </Ser>
-                </View>
+                </ProfileTap>
                 <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                   <Ser size={20} f={1} numberOfLines={1}>
-                    {displayName(f.other)}
+                    <ProfileName username={f.other.username} name={displayName(f.other)} />
                   </Ser>
                   <Sub numberOfLines={1}>
                     {t.asksToLinc} · {shortAgo(f.created_at, t, lang)}
@@ -285,6 +291,7 @@ export function LincsColumn({ myUserId, friendships }: { myUserId: string; frien
             <Pressable
               key={f.id}
               accessibilityRole="link"
+              accessibilityLabel={`Profiel van ${displayName(f.other)}`}
               onPress={() => openProfile(f)}
               style={[{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 11, borderTopWidth: 1, borderTopColor: rule }, pointer]}
             >

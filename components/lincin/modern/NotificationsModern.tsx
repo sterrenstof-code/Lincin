@@ -6,6 +6,7 @@ import { color, friendColor, hueFor, type Scheme } from "@/lib/design/theme";
 import { mono, sans } from "@/lib/design/type";
 import type { Dict } from "@/lib/i18n";
 
+import { Mentions, NameLink } from "../ui";
 import { BentoList, Counter, DashedTile, Tile, TileMeta, TitleTile } from "./Bento";
 
 /**
@@ -25,6 +26,8 @@ export type NoteRowData = {
   actorId: string | null;
   /** De naam, vet vooraan in de zin. Leeg voor een melding zonder afzender. */
   by: string;
+  /** Voor de tik op de naam: naar het profiel. */
+  byUsername?: string | null;
   text: string;
   when: string;
   unread: boolean;
@@ -109,8 +112,12 @@ const NoteTile = memo(function NoteTile({ n, scheme }: { n: NoteRowData; scheme:
       <View style={{ flexShrink: 0, width: 10, height: 10, borderRadius: 5, backgroundColor: fc.fill }} />
       <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
         <Text style={{ ...sans(400), fontSize: 14, lineHeight: 19, color: color("ink") }}>
-          {n.by ? <Text style={{ ...sans(600) }}>{n.by} </Text> : null}
-          {n.text}
+          {n.by ? (
+            <Text style={{ ...sans(600) }}>
+              <NameLink name={n.by} username={n.byUsername} />{" "}
+            </Text>
+          ) : null}
+          <Mentions text={n.text} />
         </Text>
         <TileMeta>{n.when}</TileMeta>
       </View>

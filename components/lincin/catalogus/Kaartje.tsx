@@ -1,5 +1,7 @@
 import { Text, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { openProfile } from "@/lib/lincin/desktop";
+
 import { KAARTJE_REGEL, kaartjeTekst, useCat } from "./stijl";
 
 /**
@@ -12,7 +14,12 @@ import { KAARTJE_REGEL, kaartjeTekst, useCat } from "./stijl";
  * kaartjesregel hoog, ook als de waarde leeg is, zodat label en waarde op
  * één lijn blijven.
  */
-export type Regel = { label: string; waarde: string };
+export type Regel = {
+  label: string;
+  waarde: string;
+  /** Een gebruikersnaam: de waarde (een naam) gaat dan naar dat profiel. */
+  profiel?: string | null;
+};
 
 export function Kaartje({
   regels,
@@ -35,7 +42,14 @@ export function Kaartje({
       </View>
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: "auto", minWidth: 0 }}>
         {regels.map((r, i) => (
-          <Text key={i} numberOfLines={1} style={[kaartjeTekst, { color: c.inkt, height: KAARTJE_REGEL }]}>
+          <Text
+            key={i}
+            numberOfLines={1}
+            style={[kaartjeTekst, { color: c.inkt, height: KAARTJE_REGEL }]}
+            onPress={r.profiel ? (e) => (e.stopPropagation(), openProfile(r.profiel!)) : undefined}
+            accessibilityRole={r.profiel ? "link" : undefined}
+            accessibilityLabel={r.profiel ? `Profiel van ${r.waarde}` : undefined}
+          >
             {r.waarde}
           </Text>
         ))}

@@ -1,4 +1,4 @@
-import { Pic, Spec, Sq, klikbaar } from "./Delen";
+import { NaarProfiel, Pic, Spec, Sq, klikbaar } from "./Delen";
 
 /**
  * Meldingen op desktop. Niet apart ontworpen: de opbouw van Gesprekken
@@ -14,6 +14,8 @@ export type MeldingDesktop = {
   id: string;
   linc: { beeld?: string | null; kleur: string | null; initiaal: string };
   naam: string;
+  /** De gebruikersnaam van wie het deed: beeld en naam gaan naar het profiel. */
+  gebruiker?: string | null;
   rest: string;
   tijd: string;
   nieuw: boolean;
@@ -60,9 +62,15 @@ export function MeldingenDesktop({
                 {...klikbaar(m.open)}
                 data-meet="melding"
               >
-                {m.linc.beeld ? <Pic stuk={{ beeld: m.linc.beeld }} b={44} h={44} /> : <Sq kleur={m.linc.kleur} initiaal={m.linc.initiaal} maat={44} />}
+                <NaarProfiel naam={m.naam} gebruiker={m.gebruiker}>
+                  {m.linc.beeld ? <Pic stuk={{ beeld: m.linc.beeld }} b={44} h={44} /> : <Sq kleur={m.linc.kleur} initiaal={m.linc.initiaal} maat={44} />}
+                </NaarProfiel>
                 <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>
-                  {m.naam ? <span style={{ fontWeight: 600 }}>{m.naam}</span> : null}
+                  {m.naam ? (
+                    <span style={{ fontWeight: 600 }}>
+                      <NaarProfiel naam={m.naam} gebruiker={m.gebruiker} />
+                    </span>
+                  ) : null}
                   {m.rest}
                 </span>
                 {m.keuze ? (

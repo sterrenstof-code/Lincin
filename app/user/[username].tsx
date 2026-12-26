@@ -8,7 +8,7 @@ import { ActionSheet } from "@/components/ActionSheet";
 import { LincinScreen, TopRow, vfade } from "@/components/lincin/Chrome";
 import { PostCard } from "@/components/lincin/PostCard";
 import { PrivateSheet, type PrivateTarget } from "@/components/lincin/PrivateSheet";
-import { Box, Btn, GAP, GUTTER, Head, Initial, Mono, Serif } from "@/components/lincin/ui";
+import { Box, Btn, GAP, GUTTER, Head, Initial, Mentions, Mono, Serif } from "@/components/lincin/ui";
 import { SafeImage } from "@/components/SafeImage";
 import { getOrCreateDirectChat } from "@/lib/api/chats";
 import {
@@ -342,7 +342,7 @@ export function UserProfileScreen({ username: usernameProp, embedded = false }: 
           </Text>
           {p?.bio ? (
             <Ser size={19} italic f={1.35} color={color("inkSoft")} numberOfLines={4}>
-              {p.bio}
+              <Mentions text={p.bio} />
             </Ser>
           ) : null}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14, marginTop: 2 }}>
@@ -439,7 +439,7 @@ export function UserProfileScreen({ username: usernameProp, embedded = false }: 
             </Head>
             {p?.bio ? (
               <Serif variant="aside" color={fc.ink} numberOfLines={4}>
-                {p.bio}
+                <Mentions text={p.bio} />
               </Serif>
             ) : null}
             <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>{buttons}</View>

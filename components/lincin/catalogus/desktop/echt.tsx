@@ -18,6 +18,7 @@ import { vandaag } from "../schermen/FeedCatalogus";
 import { useBijdrage } from "../schermen/useBijdrage";
 import { lincKleur } from "../stijl";
 import { BijdragePagina, type BijdrageStuk } from "./BijdragePagina";
+import { NaarProfiel } from "./Delen";
 import { EventsDesktop, type EventRij, type Maand } from "./EventsDesktop";
 import { FeedDesktop } from "./FeedDesktop";
 import { GedeeldeBeelden } from "./GedeeldeBeelden";
@@ -190,6 +191,7 @@ export function FeedDesktopEcht({ startOpen = null, naSluiten }: { startOpen?: s
       nr: String(i + 1).padStart(2, "0"),
       titel: titelVan(c),
       wie: c.authorName,
+      wieGebruiker: c.authorUsername,
       soort: soortVan(c),
       datum: datumVan(c),
       beeld,
@@ -269,6 +271,7 @@ function paneelInhoud(b: Bijdrage, router: ReturnType<typeof useRouter>, stuk?: 
   ) : null;
   return {
     wie: p ? b.naam : (stuk?.wie ?? ""),
+    wieGebruiker: p ? p.author?.username : stuk?.wieGebruiker,
     soort: card ? soortVan(card) : (stuk?.soort ?? ""),
     titel: card ? titelVan(card) : (stuk?.titel ?? ""),
     datum: card ? datumVan(card) : (stuk?.datum ?? ""),
@@ -391,7 +394,7 @@ export function BijdragePaginaEcht({ id }: { id: string }) {
         stuk={stuk}
         onder={onder || undefined}
         terug={terug}
-        kop={card ? [["Bijdrage", datumVan(card)], ["Wie", b.naam], ["Soort", soortVan(card)]] : [["Bijdrage", b.post.isError ? b.t.failed : b.t.loading]]}
+        kop={card ? [["Bijdrage", datumVan(card)], ["Wie", <NaarProfiel key="wie" naam={b.naam} gebruiker={b.p?.author?.username} />], ["Soort", soortVan(card)]] : [["Bijdrage", b.post.isError ? b.t.failed : b.t.loading]]}
         inhoud={b.p ? paneelInhoud(b, router) : null}
         profiel={profiel}
       />

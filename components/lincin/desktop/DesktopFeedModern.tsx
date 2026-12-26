@@ -12,7 +12,7 @@ import { timeLabel, type CardPost, type FriendGroup } from "@/lib/lincin/model";
 import { EmptyFeed } from "../feed/EmptyFeed";
 import type { Feed } from "../feed/useFeed";
 import type { EditionData, Tile } from "./DesktopFeed";
-import { DesktopShell } from "./Shell";
+import { DesktopShell, ProfileName, ProfileTap } from "./Shell";
 
 /**
  * De feed van modern op desktop (desktop-modern-home.dc.html): een raster
@@ -164,7 +164,7 @@ function Hero({ f, p, width }: { f: Feed; p: Tile; width: number }) {
         <Text style={meta(9, INK_ON_CHIP, 1.26)}>{p.isNew ? t.newFront : t.seenFront}</Text>
       </View>
       <View
-        pointerEvents="none"
+        pointerEvents="box-none"
         style={[
           { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 28, paddingHorizontal: 28, paddingBottom: 26, flexDirection: "row", alignItems: "flex-end", gap: 20 },
           Platform.OS === "web"
@@ -174,7 +174,7 @@ function Hero({ f, p, width }: { f: Feed; p: Tile; width: number }) {
       >
         <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
           <Text style={meta(9, "rgba(246,244,240,.72)")}>
-            {p.authorName} · {p.kind} · {timeLabel(p.createdAt, t, lang)}
+            <ProfileName username={p.authorUsername} name={p.authorName} /> · {p.kind} · {timeLabel(p.createdAt, t, lang)}
           </Text>
           <Text numberOfLines={3} style={[sans(400), { fontSize: 44, lineHeight: 46, letterSpacing: -1.76, color: ON_PHOTO }]}>
             {p.title}
@@ -208,15 +208,15 @@ function MiniRow({ f, p, size, radius, bg, width }: { f: Feed; p: Tile; size: nu
       onPress={() => f.openPost(p)}
       style={[{ width, flexDirection: "row", alignItems: "center", gap: 14, padding: 10, borderRadius: 14, backgroundColor: bg }]}
     >
-      <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: fc.fill, alignItems: "center", justifyContent: "center" }}>
+      <ProfileTap username={p.authorUsername} name={p.authorName} style={{ width: size, height: size, borderRadius: radius, backgroundColor: fc.fill, alignItems: "center", justifyContent: "center" }}>
         <Text style={[sans(700), { fontSize: 14, lineHeight: 17, color: fc.ink }]}>{p.initial}</Text>
-      </View>
+      </ProfileTap>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Text numberOfLines={1} style={[sans(500), { fontSize: 15, lineHeight: 18, letterSpacing: -0.15, color: color("ink") }]}>
           {p.title}
         </Text>
         <Text numberOfLines={1} style={meta(8.5, color("ink", "inkDim"))}>
-          {p.authorName} · {p.kind} · {timeLabel(p.createdAt, t, lang)}
+          <ProfileName username={p.authorUsername} name={p.authorName} /> · {p.kind} · {timeLabel(p.createdAt, t, lang)}
         </Text>
       </View>
       <Text style={{ color: color("ink", "inkDim"), paddingHorizontal: 8 }}>→</Text>
@@ -250,7 +250,7 @@ function PostTile({ f, p, hue, width }: { f: Feed; p: CardPost; hue: Hue; width:
       </View>
       <View style={{ paddingTop: 16, paddingHorizontal: 18, paddingBottom: 20, gap: 8 }}>
         <Text numberOfLines={1} style={meta(8.5, color("ink", "inkDim"))}>
-          {p.authorName} · {timeLabel(p.createdAt, t, lang)}
+          <ProfileName username={p.authorUsername} name={p.authorName} /> · {timeLabel(p.createdAt, t, lang)}
         </Text>
         <Text numberOfLines={2} style={[sans(500), { fontSize: 17, lineHeight: 21, letterSpacing: -0.25, color: color("ink") }]}>
           {p.title}
@@ -337,7 +337,7 @@ function FriendRow({ f, g, isNew, open, width }: { f: Feed; g: FriendGroup; isNe
         },
       ]}
     >
-      <Pressable accessibilityRole="link" onPress={() => f.openProfile(g)} style={{ width: 48, height: 48, borderRadius: g.isGroup ? 14 : 24, backgroundColor: fc.fill, alignItems: "center", justifyContent: "center" }}>
+      <Pressable accessibilityRole="link" accessibilityLabel={`Profiel van ${g.name}`} onPress={() => f.openProfile(g)} style={{ width: 48, height: 48, borderRadius: g.isGroup ? 14 : 24, backgroundColor: fc.fill, alignItems: "center", justifyContent: "center" }}>
         {g.avatarUrl && !g.isGroup ? (
           <SafeImage uri={g.avatarUrl} style={{ width: 48, height: 48, borderRadius: 24 }} contentFit="cover" />
         ) : (
@@ -351,7 +351,7 @@ function FriendRow({ f, g, isNew, open, width }: { f: Feed; g: FriendGroup; isNe
       </Pressable>
       <View style={{ width: 240, gap: 5 }}>
         <Text numberOfLines={1} style={[sans(500), { fontSize: 24, lineHeight: 26, letterSpacing: -0.72, color: color("ink") }]}>
-          {g.name}
+          {g.isGroup ? g.name : <ProfileName username={g.username} name={g.name} />}
         </Text>
         <Text numberOfLines={1} style={meta(8.5, color("ink", "inkDim"))}>
           {status}

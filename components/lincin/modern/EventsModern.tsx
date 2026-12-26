@@ -6,6 +6,7 @@ import { color, friendColor, hueFor, type Scheme } from "@/lib/design/theme";
 import { mono, sans } from "@/lib/design/type";
 import type { RsvpStatus } from "@/lib/api/event-rsvps";
 import type { Dict } from "@/lib/i18n";
+import { openProfile } from "@/lib/lincin/desktop";
 
 import { BentoList, Counter, DashRule, DashedTile, Tile, TileMeta, TitleTile } from "./Bento";
 
@@ -27,6 +28,8 @@ export type EventTileData = {
   day: string;
   month: string;
   by: string;
+  /** Gebruikersnaam van de maker: de naam opent het profiel. */
+  byUsername?: string | null;
   when: string;
   title: string;
   sub: string;
@@ -156,7 +159,14 @@ const EventTile = memo(function EventTile({ e, scheme, t }: { e: EventTileData; 
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <TileMeta>
-              {e.by} · {e.when}
+              {e.byUsername ? (
+                <Text accessibilityRole="link" accessibilityLabel={`Profiel van ${e.by}`} onPress={() => openProfile(e.byUsername!)}>
+                  {e.by}
+                </Text>
+              ) : (
+                e.by
+              )}{" "}
+              · {e.when}
             </TileMeta>
             {e.live ? <Pill label={t.nowLive} tone={color("ink")} fg={color("paper")} /> : null}
             {e.waiting > 0 ? (

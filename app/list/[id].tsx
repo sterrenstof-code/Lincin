@@ -6,6 +6,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Avatar } from "@/components/Avatar";
 import { DetailState } from "@/components/DetailState";
 import { bodyStyle, Button, Field, Section, SubPage } from "@/components/lincin/SubPage";
+import { Mentions } from "@/components/lincin/ui";
 import { useAuth } from "@/lib/auth/provider";
 import {
   getSharedListWithDetails,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/api/shared-lists";
 import { confirm } from "@/lib/confirm";
 import { color, friendColor, hueFor, RASTER, useScheme, useThemeSpec, type Hue } from "@/lib/design/theme";
+import { openProfile } from "@/lib/lincin/desktop";
 import { safeBack } from "@/lib/nav";
 import { supabase } from "@/lib/supabase/client";
 import { useToast } from "@/lib/toast";
@@ -249,7 +251,15 @@ export default function ListDetailScreen() {
         {total > 0 ? <Progress pct={pct} hue={hue} /> : null}
         <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
           {people.map((p) => (
-            <Avatar key={p!.id} name={p!.display_name ?? p!.username} avatarUrl={p!.avatar_url ?? null} size="xs" lastSeenAt={p!.last_seen_at} />
+            <Pressable
+              key={p!.id}
+              accessibilityRole="link"
+              accessibilityLabel={`Profiel van ${p!.display_name ?? p!.username}`}
+              onPress={() => openProfile(p!.username)}
+              hitSlop={4}
+            >
+              <Avatar name={p!.display_name ?? p!.username} avatarUrl={p!.avatar_url ?? null} size="xs" lastSeenAt={p!.last_seen_at} />
+            </Pressable>
           ))}
         </View>
       </Section>
@@ -373,7 +383,7 @@ function ItemRow({
           item.checked ? { textDecorationLine: "line-through" } : null,
         ]}
       >
-        {item.text}
+        <Mentions text={item.text} />
       </Text>
       {canDelete ? (
         <Pressable

@@ -38,7 +38,7 @@ export function BijdragePagina({
   onder?: string;
   terug: () => void;
   /** Het kaartje van de bijdrage (datum, wie, soort). */
-  kop: [string, string][];
+  kop: [string, ReactNode][];
   /** De inhoud van de kolom rechts; null tot de bijdrage er is. */
   inhoud: PaneelInhoud | null;
   profiel?: (gebruiker: string) => void;

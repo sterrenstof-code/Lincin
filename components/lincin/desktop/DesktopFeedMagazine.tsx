@@ -15,7 +15,7 @@ import { EmptyFeed } from "../feed/EmptyFeed";
 import type { Feed } from "../feed/useFeed";
 import { Black, Label, LabelLink, NewTag, PageTitle, Rail, RoundGlyph, SEAM, SPINE, Ser, Scrim, VText, Wordmark, useOmslag } from "../magazine/Omslag";
 import type { EditionData, Tile } from "./DesktopFeed";
-import { DesktopShell } from "./Shell";
+import { DesktopShell, ProfileName } from "./Shell";
 
 /**
  * De feed van magazine op desktop: de OMSLAG (desktop-magazine-home.dc.html,
@@ -269,7 +269,7 @@ function Cover({ f, ed, hero: h }: { f: Feed; ed: EditionData; hero: Tile }) {
             {words.length > 1 ? `${words.slice(0, half).join(" ")}\n${words.slice(half).join(" ")}` : h.title}
           </Ser>
           <Text numberOfLines={4} style={[sans(400), { marginTop: 14, maxWidth: 380, fontSize: 17, lineHeight: 23, color: fg }]}>
-            {h.authorName} · {h.kind} · {timeLabel(h.createdAt, t, lang)}.{h.caption ? ` ${h.caption}` : ""}
+            <ProfileName username={h.authorUsername} name={h.authorName} /> · {h.kind} · {timeLabel(h.createdAt, t, lang)}.{h.caption ? ` ${h.caption}` : ""}
           </Text>
         </Pressable>
 
@@ -285,7 +285,10 @@ function Cover({ f, ed, hero: h }: { f: Feed; ed: EditionData; hero: Tile }) {
             ed.alsoNew.slice(0, 5).map((p) => (
               <Pressable key={p.id} accessibilityRole="link" onPress={() => f.openPost(p)} style={[{ marginBottom: 16 }, webPointer]}>
                 <Text numberOfLines={2} style={[sans(400), { fontSize: 19, lineHeight: 25, textAlign: "right", color: fg }]}>
-                  <Text style={[sans(800), { color: accent, textTransform: "uppercase" }]}>{p.authorName}+</Text> {p.title}
+                  <Text style={[sans(800), { color: accent, textTransform: "uppercase" }]}>
+                    <ProfileName username={p.authorUsername} name={p.authorName} />+
+                  </Text>{" "}
+                  {p.title}
                 </Text>
               </Pressable>
             ))
@@ -299,16 +302,25 @@ function Cover({ f, ed, hero: h }: { f: Feed; ed: EditionData; hero: Tile }) {
 
         {/* de lopende tekst, met de eerste comments erin */}
         {roomy && (h.body || h.caption || cm.length) ? (
-          <View style={{ pointerEvents: "none", position: "absolute", left: L.text, top: top + (wide ? 300 : 240), width: 320 }}>
-            <Text numberOfLines={12} style={[serif(), { fontSize: 21, lineHeight: 27, color: fg, textAlign: coverText.length > 160 ? "justify" : "left" }]}>
+          // De namen van wie reageerde gaan naar hun profiel; de rest van de tekst laat de tik door.
+          <View style={{ pointerEvents: "box-none", position: "absolute", left: L.text, top: top + (wide ? 300 : 240), width: 320 }}>
+            <Text numberOfLines={12} style={[serif(), { fontSize: 21, lineHeight: 27, color: fg, textAlign: coverText.length > 160 ? "justify" : "left" }, { pointerEvents: "box-none" }]}>
               {h.body || h.caption}
               {cm[0] ? (
                 <>
                   {" "}
-                  <Text style={[sans(400), { fontSize: 26, letterSpacing: 7.8, color: accent }]}>{displayName(cm[0].author).toUpperCase()}</Text> “{cm[0].body}”
+                  <Text style={[sans(400), { fontSize: 26, letterSpacing: 7.8, color: accent }]}>
+                    <ProfileName username={cm[0].author?.username} name={displayName(cm[0].author).toUpperCase()} />
+                  </Text>{" "}
+                  “{cm[0].body}”
                 </>
               ) : null}
-              {cm[1] ? ` ${displayName(cm[1].author)}: “${cm[1].body}”` : ""}
+              {cm[1] ? (
+                <>
+                  {" "}
+                  <ProfileName username={cm[1].author?.username} name={displayName(cm[1].author)} />: “{cm[1].body}”
+                </>
+              ) : null}
             </Text>
           </View>
         ) : null}
@@ -412,7 +424,7 @@ function ChapterHead({
           {kicker}
         </Label>
         {onName ? (
-          <Pressable accessibilityRole="link" onPress={onName} style={webPointer}>
+          <Pressable accessibilityRole="link" accessibilityLabel={`Profiel van ${name}`} onPress={onName} style={webPointer}>
             {nameEl}
           </Pressable>
         ) : (
@@ -532,7 +544,7 @@ function Index({ f, posts, hue }: { f: Feed; posts: CardPost[]; hue?: Hue }) {
                 <View style={{ width: 150, flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: friendColor(p.swatch ?? hue ?? hueOf.get(p.authorId) ?? "orange", o.scheme).fill }} />
                   <Label size={12} ls={0.08} color={hot ? o.red : o.ink} style={{ flexShrink: 1 }}>
-                    {p.authorName}
+                    <ProfileName username={p.authorUsername} name={p.authorName} />
                   </Label>
                 </View>
                 <Text numberOfLines={2} style={{ flex: 1, minWidth: 0 }}>

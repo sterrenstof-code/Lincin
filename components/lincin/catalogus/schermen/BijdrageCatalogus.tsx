@@ -70,13 +70,13 @@ export function BijdrageCatalogus({ id }: { id: string }) {
       <BijdrageView
         kop={[
           { label: "Bijdrage", waarde: datumVan(card) },
-          { label: "Wie", waarde: b.naam },
+          { label: "Wie", waarde: b.naam, profiel: p.author?.username },
           { label: "Soort", waarde: card.kind },
         ]}
         voorwerp={<CardVoorwerp card={card} plek={actief ? "bijdrageActief" : "bijdrage"} />}
         titelTekst={card.title}
         regels={[
-          { label: "Wie", waarde: b.naam },
+          { label: "Wie", waarde: b.naam, profiel: p.author?.username },
           { label: "Soort", waarde: card.kind },
           { label: "Datum", waarde: datumVan(card) },
           { label: "Reacties", waarde: String(b.comments.total) },

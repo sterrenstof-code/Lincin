@@ -27,6 +27,7 @@ import {
 } from "@/components/lincin/EventPage";
 import { EventView } from "@/components/lincin/catalogus/schermen/EventView";
 import { EventDesktopEcht } from "@/components/lincin/catalogus/desktop/echt";
+import { ProfielNaam } from "@/components/lincin/catalogus/desktop/EventDesktop";
 import { useCatalogusDesktop } from "@/components/lincin/catalogus/desktop/weergave";
 import { lincKleur } from "@/components/lincin/catalogus/stijl";
 import { Blad, BladRegel, BladTekst } from "@/components/lincin/catalogus/Blad";
@@ -66,7 +67,7 @@ import { copyToClipboard } from "@/lib/share";
 import { supabase } from "@/lib/supabase/client";
 import { usePageTitle } from "@/lib/page-title";
 import { useToast } from "@/lib/toast";
-import { useIsDesktop } from "@/lib/lincin/desktop";
+import { openProfile, useIsDesktop } from "@/lib/lincin/desktop";
 import { hhmm } from "@/lib/lincin/model";
 import { MAX_UPLOAD_BATCH } from "@/lib/lincin/compose";
 import { prepareImageForUpload } from "@/lib/image-prep";
@@ -460,6 +461,7 @@ export default function EventDetailScreen() {
     when: sameDay ? `${weekday(start)} ${hhmm(ev.starts_at)}` : `${weekday(start)} — ${weekday(end)}`,
     date: `${start.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })} · ${hhmm(ev.starts_at)}`,
     host: ev.is_host ? t.me : nameOf(ev.host_user_id),
+    hostUsername: memberList.find((m) => m.user_id === ev.host_user_id)?.profile?.username ?? null,
     place: ev.place?.trim() ?? "",
     status,
     live: ev.is_active,
@@ -554,7 +556,7 @@ export default function EventDetailScreen() {
           avatarUrl: m.profile?.avatar_url,
           onPress: () => {
             const handle = m.profile?.username;
-            if (handle) router.push(`/user/${handle}`);
+            if (handle) openProfile(handle);
           },
         }))}
       />
@@ -594,11 +596,12 @@ export default function EventDetailScreen() {
         regels={[
           ["Wanneer", facts.when],
           ["Waar", facts.place || "—"],
-          ["Van", facts.host],
+          ["Van", facts.hostUsername ? <ProfielNaam naam={facts.host} gebruiker={facts.hostUsername} profiel={openProfile} /> : facts.host],
           ["Gasten", String(ev.members_count)],
           ["Toegang", facts.open ? "open" : "op verzoek"],
         ]}
         omschrijving={facts.description}
+        profiel={openProfile}
         cover={ev.cover_url ? { beeld: ev.cover_url, open: () => openLightbox({ uris: [ev.cover_url], author: ev.name, kind: "event", time: hhmm(ev.starts_at), title: ev.description ?? "" }) } : null}
         gasten={memberList.map((m) => {
           const n = m.profile?.display_name ?? m.profile?.username ?? "?";
@@ -636,6 +639,7 @@ export default function EventDetailScreen() {
           video: c.media_type === "video",
           tekst: bijdrageTekst(c),
           wie: c.user_id === myUserId ? t.me : (c.author?.display_name ?? c.author?.username ?? "Onbekend"),
+          gebruiker: c.author?.username ?? null,
           tijd: hhmm(c.created_at),
           open: openBijdrage(c),
           verwijder: c.user_id === myUserId || ev.is_host ? () => onDeleteContribution(c) : undefined,
@@ -664,7 +668,7 @@ export default function EventDetailScreen() {
         regels={[
           { label: "Wanneer", waarde: facts.when },
           { label: "Waar", waarde: facts.place || "—" },
-          { label: "Van", waarde: facts.host },
+          { label: "Van", waarde: facts.host, profiel: facts.hostUsername },
           { label: "Gasten", waarde: String(ev.members_count) },
           { label: "Toegang", waarde: facts.open ? "open" : "op verzoek" },
         ]}
@@ -716,7 +720,7 @@ export default function EventDetailScreen() {
                 <TekstBlad tekst={bijdrageTekst(c)} />
               ),
             regels: [
-              { label: "Wie", waarde: wie },
+              { label: "Wie", waarde: wie, profiel: c.author?.username ?? null },
               { label: "Soort", waarde: c.media_type === "video" ? "video" : c.image_url ? "foto" : c.link_url ? "link" : "tekst" },
               { label: "Tijd", waarde: hhmm(c.created_at) },
             ],
@@ -837,6 +841,11 @@ function AccessModal({
   const ink = color("ink");
   const rule = color("ink", "postRule");
   const B = spec.border;
+  // Eerst het blad dicht, anders blijft het over het profiel hangen (zoals EventMenu).
+  const naarProfiel = (gebruiker: string) => {
+    onClose();
+    setTimeout(() => openProfile(gebruiker), 60);
+  };
   if (th === "catalogus") {
     // Catalogus: het blad van ontwerp 16, met de keuze zoals in Instellingen (11).
     return (
@@ -862,6 +871,7 @@ function AccessModal({
                 label={name}
                 sub={r.profile?.username ? `@${r.profile.username} · wacht` : "wacht"}
                 linc={{ beeld: r.profile?.avatar_url, kleur: lincKleur(r.user_id), initiaal: name.slice(0, 1).toUpperCase() }}
+                onPress={r.profile?.username ? () => naarProfiel(r.profile!.username) : undefined}
                 rechts={
                   <View style={{ flexDirection: "row", columnGap: 6 }}>
                     <Knop tekst="Weiger" soort="lijn" onPress={() => onDecline(r)} style={{ paddingHorizontal: 12 }} />
@@ -973,17 +983,25 @@ function AccessModal({
                   const name = r.profile?.display_name ?? r.profile?.username ?? "Onbekend";
                   return (
                     <View key={r.user_id} style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 18, paddingVertical: 8, gap: 10 }}>
-                      <Avatar name={name} avatarUrl={r.profile?.avatar_url ?? null} size="sm" tint="light" />
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text numberOfLines={1} style={[sans(500), { fontSize: 14, lineHeight: 18, color: ink }]}>
-                          {name}
-                        </Text>
-                        {r.profile?.username ? (
-                          <Text numberOfLines={1} style={label(9, color("ink", "inkDim"))}>
-                            {`@${r.profile.username}`}
+                      <Pressable
+                        accessibilityRole="link"
+                        accessibilityLabel={`Profiel van ${name}`}
+                        disabled={!r.profile?.username}
+                        onPress={() => r.profile?.username && naarProfiel(r.profile.username)}
+                        style={[{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 }, Platform.OS === "web" ? ({ cursor: "pointer" } as object) : null]}
+                      >
+                        <Avatar name={name} avatarUrl={r.profile?.avatar_url ?? null} size="sm" tint="light" />
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text numberOfLines={1} style={[sans(500), { fontSize: 14, lineHeight: 18, color: ink }]}>
+                            {name}
                           </Text>
-                        ) : null}
-                      </View>
+                          {r.profile?.username ? (
+                            <Text numberOfLines={1} style={label(9, color("ink", "inkDim"))}>
+                              {`@${r.profile.username}`}
+                            </Text>
+                          ) : null}
+                        </View>
+                      </Pressable>
                       {btn("Weiger", () => onDecline(r), false, `d-${r.user_id}`)}
                       {btn("Toelaten", () => onApprove(r), true, `a-${r.user_id}`)}
                     </View>

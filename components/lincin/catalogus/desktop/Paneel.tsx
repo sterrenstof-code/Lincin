@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { emojiSuggestionsFor, replaceEmoticons } from "@/lib/emoji";
 import { DRAWER_EMOJI, LIKE } from "@/lib/lincin/likes";
 
-import { Ballon, Hart, Spec, Sq, TekstMetNamen, klikbaar } from "./Delen";
+import { Ballon, Hart, NaarProfiel, Spec, Sq, TekstMetNamen, klikbaar } from "./Delen";
 import { EmojiLijst, useEmojiVoorstel } from "./EmojiVoorstel";
 import type { PaneelInhoud, PaneelNav, PaneelReactie } from "./typen";
 
@@ -134,7 +134,7 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
           rijen={
             nav.kop ?? [
               ["Plaat", nav.plaat],
-              ["Wie", p.wie],
+              ["Wie", <NaarProfiel key="wie" naam={p.wie} gebruiker={p.wieGebruiker} />],
               ["Soort", p.soort],
             ]
           }

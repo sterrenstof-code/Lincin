@@ -158,7 +158,7 @@ export default function PollScreen() {
                 }}
               >
                 <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-                  <Pressable accessibilityRole="link" onPress={() => p.author?.username && openProfile(p.author.username)} hitSlop={8}>
+                  <Pressable accessibilityRole="link" accessibilityLabel={`Profiel van ${authorName}`} onPress={() => p.author?.username && openProfile(p.author.username)} hitSlop={8}>
                     <Text style={[sans(700), { fontSize: 9, lineHeight: 12, letterSpacing: 1.8, textTransform: "uppercase", textDecorationLine: "underline", color: onBlock }]}>
                       {authorName} · poll
                     </Text>

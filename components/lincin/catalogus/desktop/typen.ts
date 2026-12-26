@@ -15,6 +15,8 @@ export type DStuk = {
   nr: string;
   titel: string;
   wie: string;
+  /** De gebruikersnaam van wie: de naam gaat naar het profiel. */
+  wieGebruiker?: string | null;
   /** "foto", "tekst", … */
   soort: string;
   datum: string;
@@ -91,6 +93,7 @@ export type PaneelReageerder = {
 /** Wat het paneel van een bijdrage toont (briefing §4, punt 4). */
 export type PaneelInhoud = {
   wie: string;
+  wieGebruiker?: string | null;
   soort: string;
   titel: string;
   datum: string;
@@ -151,7 +154,7 @@ export type PaneelNav = {
   vorige?: () => void;
   volgende?: () => void;
   /** Het kaartje bovenaan, in plaats van Plaat · Wie · Soort. */
-  kop?: [string, string][];
+  kop?: [string, ReactNode][];
   /** Naar de pagina van de bijdrage (de titel). */
   pagina?: () => void;
 };

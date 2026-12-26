@@ -9,7 +9,7 @@ import { timeLabel, type CardPost } from "@/lib/lincin/model";
 import { useReactionWho } from "@/lib/lincin/reactors";
 
 import { Media } from "./Media";
-import { BORDER, Head, Initial, Mono, Serif } from "./ui";
+import { BORDER, Head, Initial, Mentions, Mono, Serif } from "./ui";
 import { canHover, ReadTag, useReadCursor } from "./ReadCursor";
 import { WhoReacted } from "./WhoReacted";
 
@@ -146,7 +146,7 @@ export const PostCard = memo(function PostCard({
           {post.caption ? (
             <View style={{ paddingVertical: 10, paddingHorizontal: 12 }}>
               <Serif variant="caption" tone="dim" numberOfLines={3} style={{ maxHeight: CAPTION_H }}>
-                {post.caption}
+                <Mentions text={post.caption} />
               </Serif>
             </View>
           ) : null}
@@ -157,6 +157,7 @@ export const PostCard = memo(function PostCard({
           fill={fc.fill}
           ink={fc.ink}
           text={`${post.authorName} · ${post.kind} · ${timeLabel(post.createdAt, t, lang)}`}
+          name={post.authorName}
           onProfile={onProfile}
         />
       </View>
@@ -263,12 +264,14 @@ function MetaColumn({
   fill,
   ink,
   text,
+  name,
   onProfile,
 }: {
   initial: string;
   fill: string;
   ink: string;
   text: string;
+  name: string;
   onProfile: () => void;
 }) {
   const [h, setH] = useState(0);
@@ -288,7 +291,7 @@ function MetaColumn({
         overflow: "hidden",
       }}
     >
-      <Pressable accessibilityRole="button" accessibilityLabel="Profiel" onPress={onProfile} hitSlop={6}>
+      <Pressable accessibilityRole="link" accessibilityLabel={`Profiel van ${name}`} onPress={onProfile} hitSlop={6}>
         <Initial letter={initial} size={26} bg={fill} fg={ink} border={false} fontSize={11} />
       </Pressable>
       {h > 0 ? (

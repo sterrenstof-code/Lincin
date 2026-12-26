@@ -10,7 +10,7 @@ import { waveform, type CardMedia } from "@/lib/lincin/model";
 
 import { Carousel } from "./Carousel";
 import { openLightbox, type LightboxPayload } from "./Lightbox";
-import { BORDER, Head, Mono, Serif } from "./ui";
+import { BORDER, Head, Mentions, Mono, Serif } from "./ui";
 
 /** Wat de lichtbak over een foto vertelt, naast de foto's zelf. */
 type ZoomMeta = Omit<LightboxPayload, "uris" | "cacheKeys" | "index">;
@@ -146,7 +146,7 @@ function TextBlock({ text, height }: { text: string; height: number }) {
   return (
     <View style={{ height, backgroundColor: color("paper2"), paddingVertical: 14, paddingHorizontal: 16, justifyContent: "center" }}>
       <Serif variant="quote" numberOfLines={lines}>
-        {text}
+        <Mentions text={text} />
       </Serif>
     </View>
   );

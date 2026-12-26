@@ -5,6 +5,7 @@ import type { PollOption } from "@/lib/api/polls";
 import { color, useThemeSpec } from "@/lib/design/theme";
 import { sans, serif } from "@/lib/design/type";
 import { useT } from "@/lib/i18n";
+import { openProfile } from "@/lib/lincin/desktop";
 import { displayName } from "@/lib/lincin/model";
 import type { PollModel } from "@/lib/lincin/poll";
 import { useToast } from "@/lib/toast";
@@ -235,10 +236,19 @@ function WhoVoted({ m, visible, onClose, myUserId }: { m: PollModel; visible: bo
               <View key={o.id} style={{ paddingBottom: 10 }}>
                 <Text style={[serif(true), { fontSize: 18, lineHeight: 23, color: color("ink"), paddingVertical: 6 }]}>{o.label}</Text>
                 {o.voters.map((p) => (
-                  <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color("ink", "postRule") }}>
+                  <Pressable
+                    key={p.id}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Profiel van ${displayName(p)}`}
+                    onPress={() => {
+                      onClose();
+                      openProfile(p.username);
+                    }}
+                    style={[{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color("ink", "postRule") }, pointer]}
+                  >
                     <PersonDot id={p.id} name={displayName(p)} url={p.avatar_url} size={32} />
                     <Text style={[sans(700), { fontSize: 13, lineHeight: 16, color: color("ink") }]}>{p.id === myUserId ? t.me : displayName(p)}</Text>
-                  </View>
+                  </Pressable>
                 ))}
               </View>
             ))}

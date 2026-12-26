@@ -32,6 +32,7 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type GestureResponderEvent,
   type ListRenderItemInfo,
   type StyleProp,
   type ViewStyle,
@@ -52,7 +53,7 @@ import { plural } from "@/lib/plural";
 import { Skeleton } from "@/components/Skeleton";
 import { useAuth } from "@/lib/auth/provider";
 import { DesktopChats } from "@/components/lincin/desktop/DesktopChats";
-import { useIsDesktop } from "@/lib/lincin/desktop";
+import { openProfile, useIsDesktop } from "@/lib/lincin/desktop";
 import { useToast } from "@/lib/toast";
 import {
   chatTitle,
@@ -412,7 +413,7 @@ export function ChatDetail({
     { display: string; username: string; avatarUrl?: string | null }[]
   >([]);
   const [emojiList, setEmojiList] = useState<{ name: string; emoji: string }[] | null>(null);
-  const [reactionDetail, setReactionDetail] = useState<{ emoji: string; names: string[] } | null>(null);
+  const [reactionDetail, setReactionDetail] = useState<{ emoji: string; names: { name: string; username: string | null }[] } | null>(null);
   const [pendingImages, setPendingImages] = useState<{
     uri: string;
     mimeType: string;
@@ -1759,9 +1760,9 @@ export function ChatDetail({
     reactionDetail: (emoji, userIds) => {
       const members = chat?.members ?? [];
       const names = userIds.map((uid) => {
-        if (uid === myUserId) return "Jij";
         const m = members.find((x) => x.id === uid);
-        return m?.display_name ?? m?.username ?? "Onbekend";
+        if (uid === myUserId) return { name: "Jij", username: m?.username ?? null };
+        return { name: m?.display_name ?? m?.username ?? "Onbekend", username: m?.username ?? null };
       });
       setReactionDetail({ emoji, names });
     },
@@ -1835,6 +1836,7 @@ export function ChatDetail({
           unreadCount={unreadMark?.id === item.id ? unreadMark.count : null}
           senderName={senderProfile?.display_name ?? senderProfile?.username ?? "Onbekend"}
           senderAvatarUrl={senderProfile?.avatar_url ?? null}
+          senderUsername={senderProfile?.username ?? null}
           optimistic={item.id.startsWith("optimistic-")}
           failed={failedMessages.has(item.id)}
           read={!!readThroughAt && isMine && item.created_at <= readThroughAt}
@@ -1875,7 +1877,7 @@ export function ChatDetail({
       return;
     }
     const other = otherMember(chat, myUserId);
-    if (other) router.push(`/user/${other.username}`);
+    if (other) openProfile(other.username);
   }, [chat, myUserId, id, router]);
 
   return (
@@ -1982,7 +1984,7 @@ export function ChatDetail({
                 </Text>
               </Pressable>
             ) : null}
-            <Pressable onPress={onPressHeaderTitle} hitSlop={4} style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
+            <Pressable accessibilityRole="link" accessibilityLabel={chat?.type === "group" ? "Groepsinfo openen" : `Profiel van ${title}`} onPress={onPressHeaderTitle} hitSlop={4} style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
               <Text numberOfLines={1} style={[sans(500), { fontSize: 19, lineHeight: 23, letterSpacing: -0.4, color: color("ink") }]}>
                 {title}
               </Text>
@@ -2048,7 +2050,7 @@ export function ChatDetail({
               <Text style={[sans(700), { fontSize: 13, lineHeight: 16, color: partner.ink }]}>{(title || "?").slice(0, 1).toUpperCase()}</Text>
               <AvatarPhoto url={headerAvatarUrl} size={32} />
             </Pressable>
-            <Pressable onPress={onPressHeaderTitle} hitSlop={4} style={{ flex: 1, minWidth: 0, justifyContent: "center", gap: 2 }}>
+            <Pressable accessibilityRole="link" accessibilityLabel={chat?.type === "group" ? "Groepsinfo openen" : `Profiel van ${title}`} onPress={onPressHeaderTitle} hitSlop={4} style={{ flex: 1, minWidth: 0, justifyContent: "center", gap: 2 }}>
               <Text numberOfLines={1} style={[serif(), { fontSize: 21, lineHeight: 24, color: color("ink") }]}>
                 {title}
               </Text>
@@ -3175,10 +3177,22 @@ export function ChatDetail({
               <Text style={{ fontSize: 40, textAlign: "center", marginBottom: 8 }}>
                 {reactionDetail?.emoji}
               </Text>
-              {reactionDetail?.names.map((name, i) => (
-                <View key={i} className={`py-2.5 ${i < reactionDetail.names.length - 1 ? "border-b border-line-paper/60" : ""}`}>
+              {reactionDetail?.names.map(({ name, username }, i) => (
+                // Een naam opent het profiel van wie reageerde.
+                <Pressable
+                  key={i}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Profiel van ${name}`}
+                  disabled={!username}
+                  onPress={() => {
+                    if (!username) return;
+                    setReactionDetail(null);
+                    openProfile(username);
+                  }}
+                  className={`py-2.5 ${i < reactionDetail.names.length - 1 ? "border-b border-line-paper/60" : ""}`}
+                >
                   <Text className="text-ink font-medium text-center">{name}</Text>
-                </View>
+                </Pressable>
               ))}
             </Pressable>
           </Pressable>
@@ -3376,6 +3390,7 @@ const ThreadRow = memo(function ThreadRow({
   unreadCount,
   senderName,
   senderAvatarUrl,
+  senderUsername,
   optimistic,
   failed,
   read,
@@ -3397,6 +3412,7 @@ const ThreadRow = memo(function ThreadRow({
   unreadCount: number | null;
   senderName: string;
   senderAvatarUrl: string | null;
+  senderUsername: string | null;
   /** Nog onderweg (`optimistic-…`). */
   optimistic: boolean;
   failed: boolean;
@@ -3609,6 +3625,7 @@ const ThreadRow = memo(function ThreadRow({
         showAvatar={showAvatar}
         senderAvatarUrl={senderAvatarUrl}
         senderName={senderName}
+        senderUsername={senderUsername}
         pending={optimistic && !failed}
         failed={failed}
         read={read}
@@ -3642,6 +3659,7 @@ const MessageBubble = memo(function MessageBubble({
   showAvatar,
   senderName,
   senderAvatarUrl,
+  senderUsername,
   pending,
   failed,
   onRetry,
@@ -3677,6 +3695,8 @@ const MessageBubble = memo(function MessageBubble({
   showAvatar?: boolean;
   senderName?: string;
   senderAvatarUrl?: string | null;
+  /** Naam en avatar van de afzender openen zijn profiel. */
+  senderUsername?: string | null;
   pending?: boolean;
   failed?: boolean;
   onRetry?: () => void;
@@ -3718,6 +3738,14 @@ const MessageBubble = memo(function MessageBubble({
   // zie je in een groep wie het zei zonder de naam te lezen.
   const senderColor = friendColor(hueFor(msg.sender_id), useScheme());
   const senderHue = senderColor.fill;
+  // Naam of avatar aantikken: naar het profiel. Op web niet doorgeven aan de bubbel (die selecteert bij een klik).
+  const openSender = useCallback(
+    (e?: GestureResponderEvent) => {
+      e?.stopPropagation?.();
+      if (senderUsername) openProfile(senderUsername);
+    },
+    [senderUsername]
+  );
 
   // ── Swipe-to-reply (rechts) via RNGH — werkt correct binnen FlatList ────
   const swipeX = useRef(new Animated.Value(0)).current;
@@ -3883,7 +3911,13 @@ const MessageBubble = memo(function MessageBubble({
             een reeks; de naam staat ín de eerste. Zo lees je een reeks als
             één blok van één persoon. */}
         {showAvatar && showAvatarSlot ? (
-          <View style={{ position: "absolute", left: -40, bottom: 0 }}>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Profiel van ${senderName ?? "Onbekend"}`}
+            disabled={!senderUsername}
+            onPress={openSender}
+            style={{ position: "absolute", left: -40, bottom: 0 }}
+          >
             {senderAvatarUrl ? (
               <Avatar name={senderName} avatarUrl={senderAvatarUrl} size="sm" />
             ) : (
@@ -3905,7 +3939,7 @@ const MessageBubble = memo(function MessageBubble({
                 </Text>
               </View>
             )}
-          </View>
+          </Pressable>
         ) : null}
         <View style={{ minWidth: 0 }} className={isMine ? "items-end flex-1" : "items-start flex-1"}>
       <Pressable
@@ -4005,6 +4039,9 @@ const MessageBubble = memo(function MessageBubble({
             {showSenderHeader && showAvatarSlot && !hasAttachment ? (
               <Text
                 numberOfLines={1}
+                accessibilityRole="link"
+                accessibilityLabel={`Profiel van ${senderName ?? "Onbekend"}`}
+                onPress={senderUsername ? openSender : undefined}
                 style={[
                   sans(700),
                   {
@@ -4021,7 +4058,13 @@ const MessageBubble = memo(function MessageBubble({
               </Text>
             ) : null}
             {showSenderHeader && showAvatarSlot && hasAttachment ? (
-              <Text numberOfLines={1} style={[sans(700), { fontSize: 13, lineHeight: 17, color: senderHue, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6 }]}>
+              <Text
+                numberOfLines={1}
+                accessibilityRole="link"
+                accessibilityLabel={`Profiel van ${senderName ?? "Onbekend"}`}
+                onPress={senderUsername ? openSender : undefined}
+                style={[sans(700), { fontSize: 13, lineHeight: 17, color: senderHue, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6 }]}
+              >
                 {senderName ?? "Onbekend"}
               </Text>
             ) : null}

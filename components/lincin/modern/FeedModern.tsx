@@ -8,10 +8,12 @@ import { BellIcon, PlusIcon } from "@/components/lincin/chrome/Header";
 import { PrivateSheet } from "@/components/lincin/PrivateSheet";
 import { MODERN, ON_DARK, RASTER, color, friendColor, hueFor, pageTint, useHueChoices, useScheme } from "@/lib/design/theme";
 import { mono, sans } from "@/lib/design/type";
+import { openProfile } from "@/lib/lincin/desktop";
 import { timeLabel, type CardPost, type FriendGroup } from "@/lib/lincin/model";
 import { useLang, type Dict, type Lang } from "@/lib/i18n";
 
 import { EmptyFeed } from "../feed/EmptyFeed";
+import { NameLink } from "../ui";
 import { useFeed } from "../feed/useFeed";
 import { BentoList, Counter, SEAM, Tile, TileMeta, TileTitle, TitleTile } from "./Bento";
 import { KindPreview } from "./KindPreview";
@@ -245,6 +247,7 @@ const FriendRow = memo(function FriendRow({
   const fc = friendColor(g.hue, scheme);
   const n = g.posts.length;
   const status = [isNew ? `${fresh} ${t.new}` : null, `${n} ${n === 1 ? t.post1 : t.posts}`, timeLabel(g.latest, t, lang)].filter(Boolean).join(" · ");
+  const profileOf = g.isGroup ? null : g.username;
   return (
     <Tile
       span={2}
@@ -262,10 +265,17 @@ const FriendRow = memo(function FriendRow({
         backgroundColor: pageTint(fc.fill, scheme, isNew ? { light: MODERN.tintNew, dark: 0.2 } : { light: MODERN.tintSeen, dark: 0.1 }),
       }}
     >
-      <View style={{ width: 44, height: 44, borderRadius: g.isGroup ? 12 : 22, overflow: "hidden", backgroundColor: fc.fill, alignItems: "center", justifyContent: "center" }}>
+      {/* De avatar opent het profiel; de rest van de rij klapt open en dicht. */}
+      <Pressable
+        accessibilityRole={profileOf ? "link" : undefined}
+        accessibilityLabel={profileOf ? `Profiel van ${g.name}` : undefined}
+        disabled={!profileOf}
+        onPress={profileOf ? () => openProfile(profileOf) : undefined}
+        style={{ width: 44, height: 44, borderRadius: g.isGroup ? 12 : 22, overflow: "hidden", backgroundColor: fc.fill, alignItems: "center", justifyContent: "center" }}
+      >
         <Text style={{ ...sans(700), fontSize: 15, lineHeight: 18, color: fc.ink }}>{g.initial}</Text>
         {g.isGroup ? null : <AvatarPhoto url={g.avatarUrl} size={44} />}
-      </View>
+      </Pressable>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Text numberOfLines={1} style={{ ...sans(500), fontSize: 19, lineHeight: 22, letterSpacing: -0.5, color: color("ink") }}>
           {g.name}
@@ -486,7 +496,7 @@ function Hero({
               color: "rgba(246,244,240,.72)",
             }}
           >
-            {post.authorName} · {post.kind} · {timeLabel(post.createdAt, t, lang)}
+            <NameLink name={post.authorName} username={post.authorUsername} /> · {post.kind} · {timeLabel(post.createdAt, t, lang)}
           </Text>
           <Text numberOfLines={2} style={{ ...sans(500), fontSize: 22, lineHeight: 25, letterSpacing: -0.44, color: ON_DARK }}>
             {post.untitled ? post.caption || post.kind : post.title}
@@ -540,7 +550,7 @@ const PostTile = memo(function PostTile({
       </View>
       <View style={{ paddingTop: 14, paddingHorizontal: 16, paddingBottom: 18, gap: 8 }}>
         <TileMeta numberOfLines={1}>
-          {post.authorName} · {timeLabel(post.createdAt, t, lang)}
+          <NameLink name={post.authorName} username={post.authorUsername} /> · {timeLabel(post.createdAt, t, lang)}
         </TileMeta>
         <TileTitle>{post.untitled ? post.caption || post.kind : post.title}</TileTitle>
       </View>
@@ -589,7 +599,7 @@ const PostRow = memo(function PostRow({
       <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
         <TileTitle numberOfLines={1}>{post.untitled ? post.caption || post.kind : post.title}</TileTitle>
         <TileMeta numberOfLines={1}>
-          {post.authorName} · {post.kind} · {timeLabel(post.createdAt, t, lang)}
+          <NameLink name={post.authorName} username={post.authorUsername} /> · {post.kind} · {timeLabel(post.createdAt, t, lang)}
         </TileMeta>
       </View>
       <Text style={{ flexShrink: 0, fontSize: 15, color: color("ink", "inkDim"), paddingHorizontal: 6 }}>→</Text>

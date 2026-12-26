@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   Pressable,
   Text,
@@ -8,8 +8,11 @@ import {
   type ViewStyle,
 } from "react-native";
 
+import { tokenize } from "@/components/MentionsText";
 import { ON_DARK, ON_LIGHT, color, line, subscribeTheme, themeSpec } from "@/lib/design/theme";
 import { lincinType, sans } from "@/lib/design/type";
+import { openProfile } from "@/lib/lincin/desktop";
+import { openExternal } from "@/lib/safe-url";
 
 /**
  * De bouwstenen van v2 (README §Shape):
@@ -617,5 +620,44 @@ export function VerticalLabel({
         {text}
       </Text>
     </View>
+  );
+}
+
+/**
+ * Gebruikerstekst als kinderen van een eigen <Text>: @namen vet en tikbaar
+ * (naar het profiel), links onderstreept. Neemt de kleur en letter van de
+ * omringende tekst over — anders dan `MentionsText`, dat zijn eigen kleur zet.
+ */
+export function Mentions({ text }: { text: string }) {
+  return (
+    <>
+      {tokenize(text).map((d, i) =>
+        d.type === "mention" ? (
+          <Text key={i} accessibilityRole="link" accessibilityLabel={`Profiel van @${d.value}`} onPress={() => openProfile(d.value)} style={{ fontWeight: "700" }}>
+            @{d.value}
+          </Text>
+        ) : d.type === "url" ? (
+          <Text key={i} accessibilityRole="link" onPress={() => openExternal(/^https?:\/\//i.test(d.value) ? d.value : `https://${d.value}`)} style={{ textDecorationLine: "underline" }}>
+            {d.value}
+          </Text>
+        ) : (
+          <Fragment key={i}>{d.value}</Fragment>
+        )
+      )}
+    </>
+  );
+}
+
+/**
+ * Een naam binnen een regel die het profiel opent, ook midden in een kaart
+ * die zelf iets anders opent: de binnenste tik wint. Zonder gebruikersnaam
+ * gewoon tekst.
+ */
+export function NameLink({ name, username }: { name: string; username: string | null | undefined }) {
+  if (!username) return <>{name}</>;
+  return (
+    <Text accessibilityRole="link" accessibilityLabel={`Profiel van ${name}`} onPress={() => openProfile(username)}>
+      {name}
+    </Text>
   );
 }

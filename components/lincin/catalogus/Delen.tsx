@@ -1,6 +1,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Platform, Pressable, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
+import { openProfile } from "@/lib/lincin/desktop";
+
 import { kaartjeTekst, letter, NAAD, tekst, useCat } from "./stijl";
 
 /**
@@ -235,11 +237,20 @@ export function Schakelaar({ aan, onWissel, label }: { aan: boolean; onWissel: (
 }
 
 /** Tekst in de lopende maat met een vet stuk vooraan ("**Noor** nodigt je uit"). */
-export function MetNaam({ naam, rest, style }: { naam: string; rest: string; style?: StyleProp<TextStyle> }) {
+export function MetNaam({ naam, rest, style, gebruiker }: { naam: string; rest: string; style?: StyleProp<TextStyle>; gebruiker?: string | null }) {
   const c = useCat();
+  // Met een gebruikersnaam gaat de naam naar het profiel.
+  const naar = gebruiker
+    ? (e: { stopPropagation: () => void }) => {
+        e.stopPropagation();
+        openProfile(gebruiker);
+      }
+    : undefined;
   return (
     <Text style={[tekst(15, 400, 1.35), { color: c.inkt }, style]}>
-      <Text style={{ ...letter(600) }}>{naam}</Text>
+      <Text style={{ ...letter(600) }} onPress={naar} accessibilityRole={naar ? "link" : undefined} accessibilityLabel={naar ? `Profiel van ${naam}` : undefined}>
+        {naam}
+      </Text>
       {rest}
     </Text>
   );

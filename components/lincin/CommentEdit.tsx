@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Platform, Pressable, Text, TextInput, View, type StyleProp, type TextStyle } from "react-native";
 
+import { MentionsText } from "@/components/MentionsText";
 import { updateEntityComment, type EntityComment } from "@/lib/api/entity-comments";
 import { color } from "@/lib/design/theme";
 import { lincinType } from "@/lib/design/type";
@@ -148,11 +149,11 @@ export function CommentText({
     );
   }
 
-  if (controlled) return c.body ? <>{body ?? <Text style={textStyle}>{c.body}</Text>}</> : null;
+  if (controlled) return c.body ? <>{body ?? <MentionsText text={c.body} style={textStyle} />}</> : null;
 
   return (
     <>
-      {c.body ? <Text style={textStyle}>{c.body}</Text> : null}
+      {c.body ? <MentionsText text={c.body} style={textStyle} /> : null}
       {c.edited_at || own ? (
         <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
           {c.edited_at ? <Text style={small}>{t.edited}</Text> : null}

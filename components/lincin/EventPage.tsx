@@ -7,11 +7,13 @@ import { useState, type ReactNode } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
 import { Avatar } from "@/components/Avatar";
+import { MentionsText } from "@/components/MentionsText";
 import type { RsvpStatus } from "@/lib/api/event-rsvps";
 import type { ContributionWithAuthor } from "@/lib/api/events";
 import { color, friendColor, OMSLAG, ON_DARK, RASTER, useScheme, useThemeSpec, type Hue } from "@/lib/design/theme";
 import { mono, sans, serif } from "@/lib/design/type";
 import { useT } from "@/lib/i18n";
+import { openProfile } from "@/lib/lincin/desktop";
 
 import { RedButton } from "./magazine/Omslag";
 import { Spread } from "./magazine/Spread";
@@ -47,6 +49,8 @@ export type EventFacts = {
   /** "woensdag 24 september". */
   date: string;
   host: string;
+  /** Gebruikersnaam van de host: de naam linkt naar het profiel. */
+  hostUsername?: string | null;
   place: string;
   status: string;
   live: boolean;
@@ -171,6 +175,17 @@ function Faces({ faces, onPress, ink, label }: { faces: Face[]; onPress: () => v
   );
 }
 
+/** De naam van de host, binnen een regel tekst: een tik opent het profiel. */
+function HostName({ f }: { f: EventFacts }) {
+  if (!f.hostUsername) return <>{f.host}</>;
+  const u = f.hostUsername;
+  return (
+    <Text accessibilityRole="link" accessibilityLabel={`Profiel van ${f.host}`} onPress={() => openProfile(u)}>
+      {f.host}
+    </Text>
+  );
+}
+
 function guestsLabel(f: EventFacts) {
   return `${f.guests} ${f.guests === 1 ? "gast" : "gasten"}`;
 }
@@ -204,7 +219,7 @@ function HeroMagazine({ f, wide, cover, faces, onGuests }: HeroProps) {
           </View>
           <View style={{ flex: wide ? 1 : undefined, minWidth: 0, paddingVertical: wide ? 28 : 20, paddingHorizontal: wide ? 36 : 20, gap: wide ? 18 : 12, justifyContent: "space-between" }}>
             <Text style={[kicker(wide ? 10 : 9, f.fill.ink), { opacity: 0.8 }]}>
-              {f.host} {t.invites} · {f.when} · {f.status}
+              <HostName f={f} /> {t.invites} · {f.when} · {f.status}
             </Text>
             <Text style={[serif(), { fontSize: wide ? 72 : 42, lineHeight: wide ? 68 : 40, letterSpacing: wide ? -1.5 : -0.8, color: f.fill.ink }]}>{f.title}</Text>
             <Text style={[serif(true), { fontSize: wide ? 22 : 17, lineHeight: wide ? 28 : 23, color: f.fill.ink, opacity: 0.86 }]}>
@@ -219,7 +234,7 @@ function HeroMagazine({ f, wide, cover, faces, onGuests }: HeroProps) {
 
       <Panel style={{ flexDirection: wide ? "row" : "column", paddingVertical: wide ? 26 : 20, paddingHorizontal: wide ? 36 : 20, gap: wide ? 40 : 16 }}>
         {f.description ? (
-          <Text style={[serif(), { flex: wide ? 1 : undefined, fontSize: wide ? 22 : 19, lineHeight: wide ? 30 : 26, color: ink }]}>{f.description}</Text>
+          <MentionsText text={f.description} style={[serif(), { flex: wide ? 1 : undefined, fontSize: wide ? 22 : 19, lineHeight: wide ? 30 : 26, color: ink }]} />
         ) : null}
         <View style={{ width: wide ? (f.description ? 320 : undefined) : undefined, flex: wide && !f.description ? 1 : undefined, gap: 10 }}>
           {[
@@ -266,14 +281,14 @@ function HeroModern({ f, wide, cover, faces, onGuests }: HeroProps) {
     <Panel style={{ flex: wide ? 1 : undefined, padding: wide ? 28 : RASTER.tilePadLarge, gap: 14, justifyContent: "space-between" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <Text style={meta(9, dim, 1.44)}>
-          {f.host} {t.invites}
+          <HostName f={f} /> {t.invites}
         </Text>
         <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: f.live ? ink : "transparent", borderWidth: f.live ? 0 : 1, borderColor: color("ink", "dash") }}>
           <Text style={meta(8.5, f.live ? color("paper") : dim, 1.02)}>{f.status}</Text>
         </View>
       </View>
       <Text style={[sans(400), { fontSize: wide ? 52 : 32, lineHeight: wide ? 54 : 34, letterSpacing: wide ? -2 : -1.1, color: ink }]}>{f.title}</Text>
-      {f.description ? <Text style={[sans(400), { fontSize: 15, lineHeight: 22, color: dim, maxWidth: 640 }]}>{f.description}</Text> : null}
+      {f.description ? <MentionsText text={f.description} style={[sans(400), { fontSize: 15, lineHeight: 22, color: dim, maxWidth: 640 }]} /> : null}
       <View style={{ borderTopWidth: 1, borderStyle: "dashed", borderTopColor: color("ink", "dash"), paddingTop: 14, gap: 10 }}>
         <Text style={[sans(400), { fontSize: 15, lineHeight: 20, color: ink }]}>
           {f.date}
@@ -601,6 +616,7 @@ function ContributionTile({
   const th = spec.id;
   const ink = color("ink");
   const author = c.author?.display_name ?? c.author?.username ?? "Onbekend";
+  const handle = c.author?.username;
   const linkUrl = safeHttpUrl(c.link_url);
   const frame: ViewStyle =
     th === "magazine"
@@ -654,9 +670,11 @@ function ContributionTile({
           style={[{ flex: 1, padding: 14, justifyContent: "center", backgroundColor: "transparent" }, linkUrl && Platform.OS === "web" ? ({ cursor: "pointer" } as object) : null]}
         >
           {c.caption ? (
-            <Text numberOfLines={linkUrl ? 4 : 5} style={th === "magazine" ? [serif(true), { fontSize: 17, lineHeight: 22, color: ink }] : [sans(400), { fontSize: 14, lineHeight: 19, color: ink }]}>
-              {c.caption}
-            </Text>
+            <MentionsText
+              text={c.caption}
+              numberOfLines={linkUrl ? 4 : 5}
+              style={th === "magazine" ? [serif(true), { fontSize: 17, lineHeight: 22, color: ink }] : [sans(400), { fontSize: 14, lineHeight: 19, color: ink }]}
+            />
           ) : null}
           {c.link_url ? (
             <Text numberOfLines={2} style={[sans(500), { marginTop: c.caption ? 6 : 0, fontSize: 12, lineHeight: 16, color: ink, textDecorationLine: linkUrl ? "underline" : "none" }]}>
@@ -681,7 +699,13 @@ function ContributionTile({
           paddingHorizontal: 10,
         }}
       >
-        <Text numberOfLines={1} style={th === "magazine" ? [serif(true), { fontSize: 14, lineHeight: 18, color: color("ink", "inkDim") }] : meta(9, color("ink", "inkDim"), 0.9)}>
+        <Text
+          numberOfLines={1}
+          accessibilityRole={handle ? "link" : undefined}
+          accessibilityLabel={handle ? `Profiel van ${author}` : undefined}
+          onPress={handle ? () => openProfile(handle) : undefined}
+          style={th === "magazine" ? [serif(true), { fontSize: 14, lineHeight: 18, color: color("ink", "inkDim") }] : meta(9, color("ink", "inkDim"), 0.9)}
+        >
           {author}
         </Text>
       </View>

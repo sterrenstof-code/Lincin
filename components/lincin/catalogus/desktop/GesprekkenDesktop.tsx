@@ -22,6 +22,8 @@ export type GesprekRij = {
   nieuw: number;
   linc: { beeld?: string | null; kleur: string | null; initiaal: string };
   open: () => void;
+  /** Het profiel van de ander (bij een groep: de groepsinfo); zonder: niet klikbaar. */
+  profiel?: () => void;
 };
 
 type Linc = GesprekRij["linc"];
@@ -107,7 +109,13 @@ export function GesprekkenDesktop({
         {g ? (
           <>
             <div className="strip" style={{ justifyContent: "flex-start", borderBottom: "2px solid var(--seam)" }}>
-              <Gezicht linc={g.linc} b={36} />
+              {g.profiel ? (
+                <span {...klikbaar(g.profiel)} role="link" aria-label={`Profiel van ${g.naam}`} style={{ cursor: "pointer", display: "flex" }}>
+                  <Gezicht linc={g.linc} b={36} />
+                </span>
+              ) : (
+                <Gezicht linc={g.linc} b={36} />
+              )}
               <Spec
                 rijen={[
                   ["Gesprek", g.naam],
@@ -133,8 +141,18 @@ export function GesprekkenDesktop({
       <aside style={{ display: "flex", flexDirection: "column", gap: 2, minHeight: 0 }}>
         {g ? (
           <div style={{ background: "var(--g)", padding: "24px 16px 16px", display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
-            <Gezicht linc={g.linc} b={120} h={g.linc.beeld ? 150 : 120} />
-            <span className="T" style={{ alignSelf: "flex-start", fontSize: 38, overflowWrap: "anywhere" }}>
+            {g.profiel ? (
+              <span {...klikbaar(g.profiel)} role="link" aria-label={`Profiel van ${g.naam}`} style={{ cursor: "pointer", display: "flex" }}>
+                <Gezicht linc={g.linc} b={120} h={g.linc.beeld ? 150 : 120} />
+              </span>
+            ) : (
+              <Gezicht linc={g.linc} b={120} h={g.linc.beeld ? 150 : 120} />
+            )}
+            <span
+              className="T"
+              {...(g.profiel ? { ...klikbaar(g.profiel), role: "link", "aria-label": `Profiel van ${g.naam}` } : {})}
+              style={{ alignSelf: "flex-start", fontSize: 38, overflowWrap: "anywhere", cursor: g.profiel ? "pointer" : undefined }}
+            >
               {g.naam}
             </span>
             {bel ? (

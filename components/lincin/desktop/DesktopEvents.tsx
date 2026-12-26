@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth/provider";
 import { OMSLAG, RASTER, color, friendColor, hueFor, useHueChoices, useScheme, useThemeSpec } from "@/lib/design/theme";
 import { mono, sans, serif } from "@/lib/design/type";
 import { useLang, useT, type Lang } from "@/lib/i18n";
+import { openProfile } from "@/lib/lincin/desktop";
 import { displayName, hhmm } from "@/lib/lincin/model";
 import { useToast } from "@/lib/toast";
 
@@ -43,6 +44,8 @@ type Row = {
   month: string;
   when: string;
   host: string;
+  /** Gebruikersnaam van de host: de naam opent het profiel. */
+  hostUsername: string | null;
   place: string;
   whoGo: string;
   mine: RsvpStatus | null;
@@ -75,6 +78,10 @@ export function DesktopEvents() {
     const m = new Map((people.data ?? []).map((p) => [p.id, displayName(p)]));
     return (id: string) => (id === myUserId ? t.me.toLowerCase() : m.get(id) ?? "linc");
   }, [people.data, myUserId, t.me]);
+  const handleOf = useMemo(() => {
+    const m = new Map((people.data ?? []).map((p) => [p.id, p.username]));
+    return (id: string) => m.get(id) ?? null;
+  }, [people.data]);
 
   const now = Date.now();
   const rows: Row[] = useMemo(() => {
@@ -99,6 +106,7 @@ export function DesktopEvents() {
         month: start.toLocaleDateString(LOCALE[lang], { month: "short" }).replace(".", ""),
         when: sameDay ? `${wd} ${hhmm(e.starts_at)}` : `${wd} — ${end.toLocaleDateString(LOCALE[lang], { weekday: "short" }).replace(".", "")}`,
         host: e.is_host ? t.me : nameOf(e.host_user_id),
+        hostUsername: handleOf(e.host_user_id),
         // De plek (0073); voor oudere events de eerste regel van de beschrijving.
         place: e.place?.trim() || (e.description ?? "").split("\n")[0].trim(),
         whoGo: going.length ? going.join(", ") : `${e.members_count} ${e.members_count === 1 ? "linc" : "lincs"}`,
@@ -108,7 +116,7 @@ export function DesktopEvents() {
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, rsvp.rsvps, nameOf, lang, scheme, myUserId, t]);
+  }, [data, rsvp.rsvps, nameOf, handleOf, lang, scheme, myUserId, t]);
 
   const answer = rsvp.answer;
 
@@ -211,7 +219,7 @@ function RowMagazine({ r, onOpen }: RowProps) {
       </View>
       <View style={{ flex: 1, minWidth: 0, paddingVertical: 26, paddingHorizontal: 32, justifyContent: "space-between", gap: 14 }}>
         <Label size={10} color={color("ink", "inkDim")}>
-          {r.host} {t.invites} · {r.when}
+          <HostName r={r} /> {t.invites} · {r.when}
         </Label>
         <Text numberOfLines={2} style={[serif(), { fontSize: 56, lineHeight: 53, letterSpacing: -1.12, color: ink }]}>
           {r.e.name}
@@ -222,6 +230,17 @@ function RowMagazine({ r, onOpen }: RowProps) {
         </Text>
       </View>
     </Pressable>
+  );
+}
+
+/** De host binnen de regel: een tik opent het profiel, niet het event. */
+function HostName({ r }: { r: Row }) {
+  if (!r.hostUsername) return <>{r.host}</>;
+  const u = r.hostUsername;
+  return (
+    <Text accessibilityRole="link" accessibilityLabel={`Profiel van ${r.host}`} onPress={() => openProfile(u)}>
+      {r.host}
+    </Text>
   );
 }
 
@@ -258,7 +277,7 @@ function TileModern({ r, width, onOpen, onAnswer }: RowProps & { width: number }
       </Pressable>
       <View style={{ flex: 1, paddingTop: 20, paddingHorizontal: 22, paddingBottom: 22, gap: 10 }}>
         <Text style={[mono(500), { fontSize: 8.5, lineHeight: 11, letterSpacing: 1.36, textTransform: "uppercase", color: color("ink", "inkDim") }]}>
-          {r.host} {t.invites}
+          <HostName r={r} /> {t.invites}
         </Text>
         <Pressable accessibilityRole="link" onPress={onOpen}>
           <Text numberOfLines={2} style={[sans(400), { fontSize: 30, lineHeight: 31.5, letterSpacing: -1.05, color: ink }]}>

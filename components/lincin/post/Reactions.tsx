@@ -8,6 +8,7 @@ import { EmojiPicker } from "@/components/lincin/EmojiPicker";
 import { color, friendColor, hueFor, useHueChoices, useScheme, useThemeSpec } from "@/lib/design/theme";
 import { sans } from "@/lib/design/type";
 import { useT } from "@/lib/i18n";
+import { openProfile } from "@/lib/lincin/desktop";
 import { DRAWER_EMOJI, LIKE, type PostLikes, type Reactor } from "@/lib/lincin/likes";
 import { displayName } from "@/lib/lincin/model";
 
@@ -236,12 +237,23 @@ export function LikedBy({ likes, onOpen, size = 22 }: { likes: PostLikes; onOpen
   );
 }
 
-function ReactorRow({ r }: { r: Reactor }) {
+function ReactorRow({ r, onClose }: { r: Reactor; onClose: () => void }) {
   const t = useT();
   const name = r.me ? t.me : r.profile ? displayName(r.profile) : "…";
   const sub = r.me ? t.me : r.profile?.username ? `@${r.profile.username}` : "";
+  const username = r.profile?.username;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color("ink", "postRule") }}>
+    <Pressable
+      accessibilityRole={username ? "link" : undefined}
+      accessibilityLabel={username ? `Profiel van ${name}` : undefined}
+      disabled={!username}
+      onPress={() => {
+        if (!username) return;
+        onClose();
+        openProfile(username);
+      }}
+      style={[{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: color("ink", "postRule") }, username ? pointer : null]}
+    >
       <PersonDot id={r.userId} name={name} url={r.profile?.avatar_url} size={38} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text numberOfLines={1} style={[sans(700), { fontSize: 13, lineHeight: 16, color: color("ink") }]}>
@@ -254,7 +266,7 @@ function ReactorRow({ r }: { r: Reactor }) {
         ) : null}
       </View>
       <Text style={{ fontSize: 20, lineHeight: 26 }}>{r.emojis.join("")}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -288,7 +300,7 @@ export function LikesPanel({
       </Pressable>
     </View>
   );
-  const list = likes.reactors.map((r) => <ReactorRow key={r.userId} r={r} />);
+  const list = likes.reactors.map((r) => <ReactorRow key={r.userId} r={r} onClose={onClose} />);
   if (inline) {
     if (!visible) return null;
     return (

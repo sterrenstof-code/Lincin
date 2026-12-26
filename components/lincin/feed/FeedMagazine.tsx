@@ -16,6 +16,7 @@ import { useEdition, type Tile } from "../desktop/DesktopFeed";
 import { Black, Label, LabelLink, NewTag, RedButton, RoundGlyph, SEAM, SPINE, Scrim, Ser, Wordmark, useOmslag } from "../magazine/Omslag";
 import { Spread, SpreadCaption, SpreadKicker, SpreadTitle } from "../magazine/Spread";
 import { KindPreview } from "../modern/KindPreview";
+import { Mentions, NameLink } from "../ui";
 
 import { EmptyFeed } from "./EmptyFeed";
 import { useFeed, type Feed } from "./useFeed";
@@ -378,11 +379,11 @@ function CoverCaption({ f, hero: h }: { f: Feed; hero: Tile }) {
       style={{ paddingTop: PAD, paddingRight: PAD, paddingBottom: PAD, paddingLeft: PAD - SPINE, borderLeftWidth: SPINE, borderLeftColor: fc.fill, gap: 14, backgroundColor: o.paper }}
     >
       <Label size={8.5} weight={500} ls={0.2} color={o.dim}>
-        {h.authorName} · {h.kind} · {timeLabel(h.createdAt, t, lang)}
+        <NameLink name={h.authorName} username={h.authorUsername} /> · {h.kind} · {timeLabel(h.createdAt, t, lang)}
       </Label>
       {text ? (
         <Ser size={18} italic f={1.38} color={o.soft} numberOfLines={5}>
-          {text}
+          <Mentions text={text} />
         </Ser>
       ) : null}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginTop: 2 }}>
@@ -608,7 +609,7 @@ const SpreadRow = memo(function SpreadRow({
         <View style={{ gap: 10 }}>
           {p.caption && !p.untitled ? (
             <SpreadCaption ink={fc.ink} numberOfLines={2}>
-              {p.caption}
+              <Mentions text={p.caption} />
             </SpreadCaption>
           ) : null}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
@@ -691,7 +692,12 @@ const IndexRow = memo(function IndexRow({
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             {withName ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: friendColor(hue, o.scheme).fill }} /> : null}
             <Label size={9} ls={0.08} style={{ flexShrink: 1 }}>
-              {withName ? `${p.authorName} · ` : ""}
+              {withName ? (
+                <>
+                  <NameLink name={p.authorName} username={p.authorUsername} />
+                  {" · "}
+                </>
+              ) : null}
               {p.kind} · {timeLabel(p.createdAt, t, lang)}
             </Label>
           </View>

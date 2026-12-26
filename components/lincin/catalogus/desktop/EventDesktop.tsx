@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { LegeVakken, Pic, Spec, Sq, klikbaar, useLegeVakken } from "./Delen";
+import { LegeVakken, Pic, Spec, Sq, TekstMetNamen, klikbaar, useLegeVakken } from "./Delen";
 
 /**
  * Een event op desktop. Niet apart ontworpen: de inhoud van de eventpagina van
@@ -18,10 +18,32 @@ export type EventFoto = {
   /** Tekst of link zonder beeld. */
   tekst?: string;
   wie: string;
+  /** Gebruikersnaam van wie het toevoegde: maakt "Wie" een link naar het profiel. */
+  gebruiker?: string | null;
   tijd: string;
   open?: () => void;
   verwijder?: () => void;
 };
+
+/** Een naam die naar het profiel gaat, zonder de klik van het vak eromheen (zoals in Paneel). */
+export function ProfielNaam({ naam, gebruiker, profiel }: { naam: string; gebruiker: string; profiel: (gebruiker: string) => void }) {
+  return (
+    <a
+      className="naarprofiel"
+      href={`/user/${gebruiker}`}
+      aria-label={`Profiel van ${naam}`}
+      data-gebruiker={gebruiker}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        profiel(gebruiker);
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      {naam}
+    </a>
+  );
+}
 
 export function EventDesktop({
   dag,
@@ -29,6 +51,7 @@ export function EventDesktop({
   titel,
   regels,
   omschrijving,
+  profiel,
   cover,
   gasten,
   gastenOpen,
@@ -50,8 +73,10 @@ export function EventDesktop({
   dag: string;
   maand: string;
   titel: string;
-  regels: [string, string][];
+  regels: [string, ReactNode][];
   omschrijving?: string | null;
+  /** Naar het profiel van een @naam of van wie iets toevoegde. */
+  profiel?: (gebruiker: string) => void;
   cover?: { beeld: string; open: () => void } | null;
   gasten: { naam: string; beeld?: string | null; kleur: string | null; initiaal: string }[];
   gastenOpen: () => void;
@@ -106,7 +131,9 @@ export function EventDesktop({
             </span>
           </span>
           <Spec rijen={regels} />
-          {omschrijving ? <span style={{ fontSize: 15, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "break-word" }}>{omschrijving}</span> : null}
+          {omschrijving ? <span style={{ fontSize: 15, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "break-word" }}>
+              <TekstMetNamen tekst={omschrijving} profiel={profiel} />
+            </span> : null}
         </div>
         <a className="tile" style={{ flex: "none", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 64 }} {...klikbaar(gastenOpen)} data-meet="gasten">
           <span style={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
@@ -168,11 +195,13 @@ export function EventDesktop({
                     ) : f.video && f.beeld ? (
                       <video src={f.beeld} muted playsInline preload="metadata" style={{ width: 150, height: 180, objectFit: "cover", background: "var(--ph)" }} />
                     ) : (
-                      <span style={{ width: 150, height: 180, background: "var(--card)", padding: 10, fontSize: 13, overflow: "hidden" }}>{f.tekst}</span>
+                      <span style={{ width: 150, height: 180, background: "var(--card)", padding: 10, fontSize: 13, overflow: "hidden" }}>
+                        <TekstMetNamen tekst={f.tekst ?? ""} profiel={profiel} />
+                      </span>
                     )}
                   </span>
                   <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                    <Spec rijen={[["Wie", f.wie]]} />
+                    <Spec rijen={[["Wie", f.gebruiker && profiel ? <ProfielNaam naam={f.wie} gebruiker={f.gebruiker} profiel={profiel} /> : f.wie]]} />
                     {f.verwijder ? (
                       <button
                         className="S link"

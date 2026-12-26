@@ -486,7 +486,7 @@ function ProfileRow({
   return (
     <View style={rowStyle(isLast)}>
       <Pressable
-        accessibilityRole="button"
+        accessibilityRole="link"
         accessibilityLabel={`Profiel van ${profile.display_name ?? profile.username}`}
         onPress={onRowPress}
         className="flex-row items-center flex-1"
@@ -550,7 +550,7 @@ function FriendshipRow({
   return (
     <View style={rowStyle(isLast)}>
       <Pressable
-        accessibilityRole="button"
+        accessibilityRole="link"
         accessibilityLabel={`Profiel van ${
           friendship.other.display_name ?? friendship.other.username
         }`}

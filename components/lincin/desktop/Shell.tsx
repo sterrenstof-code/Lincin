@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CountBadge } from "@/components/lincin/CountBadge";
 import { usePathname, useRouter } from "expo-router";
 import { useMemo, useState, type ReactNode } from "react";
-import { Platform, Pressable, Text, useWindowDimensions, View, type TextStyle } from "react-native";
+import { Platform, Pressable, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { SafeImage } from "@/components/SafeImage";
@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth/provider";
 import { LAYOUT, OMSLAG, RASTER, color, friendColor, hueFor, pageTint, useHueChoices, useScheme, useThemeSpec } from "@/lib/design/theme";
 import { capf, mono, sans } from "@/lib/design/type";
 import { useLang, useT, type Lang } from "@/lib/i18n";
+import { openProfile } from "@/lib/lincin/desktop";
 import { displayName, groupByFriend, timeLabel, toCardPost, type CardPost } from "@/lib/lincin/model";
 import { setFriendOpen, setPref } from "@/lib/lincin/prefs";
 import { useFeedNews } from "@/lib/lincin/feed-news";
@@ -209,6 +210,46 @@ function MeButton({ size }: { size: number }) {
 }
 
 const webPointer = Platform.OS === "web" ? ({ cursor: "pointer" } as object) : null;
+
+/**
+ * Een naam in een regel tekst die naar het profiel gaat. Binnen een kaart
+ * die de bijdrage opent neemt de naam zijn eigen tik: het klikken stopt
+ * hier en bereikt de kaart niet.
+ */
+export function ProfileName({ username, name, style }: { username: string | null | undefined; name: string; style?: TextStyle }) {
+  if (!username) return <>{name}</>;
+  return (
+    <Text
+      accessibilityRole="link"
+      accessibilityLabel={`Profiel van ${name}`}
+      onPress={(e) => {
+        e.stopPropagation();
+        openProfile(username);
+      }}
+      style={[webPointer, style]}
+    >
+      {name}
+    </Text>
+  );
+}
+
+/** Een beeld of rondje van iemand dat naar het profiel gaat; neemt net als `ProfileName` zijn eigen tik. */
+export function ProfileTap({ username, name, style, children }: { username: string | null | undefined; name: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  if (!username) return <View style={style}>{children}</View>;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Profiel van ${name}`}
+      onPress={(e) => {
+        e.stopPropagation();
+        openProfile(username);
+      }}
+      style={[webPointer, style]}
+    >
+      {children}
+    </Pressable>
+  );
+}
 
 // ---------------------------------------------------------------
 // MAGAZINE

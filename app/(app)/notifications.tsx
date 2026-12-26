@@ -22,7 +22,7 @@ import { useScheme, useThemeSpec } from "@/lib/design/theme";
 import { useLang, useT } from "@/lib/i18n";
 import { shortAgo } from "@/lib/lincin/model";
 import { usePageTitle } from "@/lib/page-title";
-import { useIsDesktop } from "@/lib/lincin/desktop";
+import { openProfile, useIsDesktop } from "@/lib/lincin/desktop";
 import { useClearNotificationsOnVisit } from "@/lib/lincin/unread";
 
 /**
@@ -119,6 +119,7 @@ function NotificationsPhone() {
     avatarUrl: n.type === "bug_resolved" ? null : n.actor?.avatar_url ?? null,
     // `bug_resolved` heeft geen afzender; dan staat de zin alleen.
     by: n.type === "bug_resolved" ? "" : n.actor?.display_name ?? n.actor?.username ?? "Iemand",
+    byUsername: n.type === "bug_resolved" ? null : n.actor?.username ?? null,
     text: describe(n).text,
     when: shortAgo(n.created_at, t, lang),
     no: String(data.length - i).padStart(2, "0"),
@@ -146,10 +147,11 @@ function NotificationsPhone() {
               id: `verzoek:${f.id}`,
               linc: { beeld: f.other.avatar_url, kleur: lincKleur(f.other.id), initiaal: naam.slice(0, 1).toUpperCase() },
               naam,
+              gebruiker: f.other.username ?? null,
               rest: " wil je linc worden",
               tijd: shortAgo(f.created_at, t, lang),
               nieuw: true,
-              open: () => (f.other.username ? router.push(`/user/${f.other.username}` as never) : router.push("/friends")),
+              open: () => (f.other.username ? openProfile(f.other.username) : router.push("/friends")),
               keuze: {
                 ja: "Accepteer",
                 nee: "Negeer",
@@ -164,6 +166,7 @@ function NotificationsPhone() {
               id: n.id,
               linc: { beeld: r.avatarUrl, kleur: n.actor_id ? lincKleur(n.actor_id) : null, initiaal: (r.by || "?").slice(0, 1).toUpperCase() },
               naam: r.by,
+              gebruiker: r.byUsername,
               rest: r.by ? ` ${r.text}` : r.text,
               tijd: r.when,
               nieuw: r.unread,
