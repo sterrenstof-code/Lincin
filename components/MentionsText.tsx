@@ -44,6 +44,8 @@ function pushTextWithMentions(parts: Part[], text: string) {
   let lastIndex = 0;
   for (const match of text.matchAll(MENTION_REGEX)) {
     const idx = match.index ?? 0;
+    // "a@bcd.nl" is een mailadres, geen vermelding van @bcd.nl.
+    if (idx > 0 && /[a-z0-9._]/i.test(text[idx - 1])) continue;
     if (idx > lastIndex) {
       parts.push({ type: "text", value: text.slice(lastIndex, idx) });
     }

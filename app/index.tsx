@@ -1,5 +1,5 @@
 import { Redirect } from "expo-router";
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { useAuth } from "@/lib/auth/provider";
@@ -18,17 +18,27 @@ export default function Index() {
    * waarvoor iemand hem uitnodigde was nergens meer te vinden, en de link was
    * eenmalig doorgestuurd. Zie lib/pending-invite.ts.
    *
-   * `useMemo` en niet zomaar in de render: `takePendingAction` verbruikt de
-   * code, en dit onderdeel rendert twee keer (laden, dan de sessie). Zonder
-   * dat zou de eerste render hem opeten terwijl `loading` nog waar is, en
-   * dan is hij weg vóórdat er iets mee gedaan kan worden.
+   * Pas lezen als er een sessie is: zonder sessie gaat het naar het welkom,
+   * en een code die hier dan al verbruikt werd (na een herstart midden in
+   * het aanmelden) was weg vóór je binnen was. Het lezen is async
+   * (AsyncStorage); tot het klaar is blijft de spinner staan, anders flitst
+   * de feed even voorbij. `undefined` = nog niet gekeken.
    */
-  const invite = useMemo(
-    () => (loading ? null : takePendingAction()),
-    [loading]
-  );
+  const [invite, setInvite] = useState<Awaited<ReturnType<typeof takePendingAction>> | undefined>(undefined);
+  const hasSession = !!session;
+  useEffect(() => {
+    if (loading || !hasSession) return;
+    let cancelled = false;
+    takePendingAction().then(
+      (a) => !cancelled && setInvite(a),
+      () => !cancelled && setInvite(null)
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, hasSession]);
 
-  if (loading) {
+  if (loading || (session && invite === undefined)) {
     return (
       <View className="flex-1 items-center justify-center bg-desk">
         <ActivityIndicator color={desk.ink} />

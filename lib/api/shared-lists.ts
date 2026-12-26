@@ -188,10 +188,30 @@ export async function deleteListItem(itemId: string): Promise<void> {
   if (error) throw error;
 }
 
-export function subscribeToListItems(listId: string, onChange: () => void): RealtimeChannel {
+/**
+ * Luisteren naar de items van één lijst.
+ *
+ * INSERT en UPDATE dragen `list_id` en gaan door het filter. Een DELETE
+ * niet: zonder REPLICA IDENTITY FULL (0109) bevat de oude rij alleen het
+ * id, en Supabase filtert DELETE-events sowieso niet betrouwbaar. Een item
+ * dat iemand anders weghaalde bleef dus bij jou staan. Daarom een tweede,
+ * ongefilterde luisteraar op DELETE die op het id kijkt: `hasItem` zegt of
+ * het op deze lijst stond. Zonder `hasItem` telt elke DELETE — een keer te
+ * veel herladen is goedkoper dan een item dat blijft hangen.
+ */
+export function subscribeToListItems(
+  listId: string,
+  onChange: () => void,
+  hasItem?: (itemId: string) => boolean
+): RealtimeChannel {
   return supabase
     .channel(uniqueTopic(`list-items:${listId}`))
-    .on("postgres_changes", { event: "*", schema: "public", table: "list_items", filter: `list_id=eq.${listId}` }, onChange)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "list_items", filter: `list_id=eq.${listId}` }, onChange)
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "list_items", filter: `list_id=eq.${listId}` }, onChange)
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "list_items" }, (payload) => {
+      const old = payload.old as { id?: string; list_id?: string };
+      if (old.list_id === listId || (old.id && (!hasItem || hasItem(old.id)))) onChange();
+    })
     .subscribe();
 }
 

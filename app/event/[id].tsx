@@ -58,7 +58,7 @@ import { confirm } from "@/lib/confirm";
 import { color, friendColor, hueFor, RASTER, useHueChoices, useScheme, useThemeSpec } from "@/lib/design/theme";
 import { mono, sans, serif } from "@/lib/design/type";
 import { useHeroTag } from "@/lib/hero-transition";
-import { humanizeError } from "@/lib/errors";
+import { humanizeError, PlainError } from "@/lib/errors";
 import { useLang, useT, type Lang } from "@/lib/i18n";
 import { plural } from "@/lib/plural";
 import { safeBack, useBackTarget } from "@/lib/nav";
@@ -71,6 +71,7 @@ import { openProfile, useIsDesktop } from "@/lib/lincin/desktop";
 import { hhmm } from "@/lib/lincin/model";
 import { MAX_UPLOAD_BATCH } from "@/lib/lincin/compose";
 import { prepareImageForUpload } from "@/lib/image-prep";
+import { tooLargeMessage } from "@/lib/storage-upload";
 
 const LOCALE: Record<Lang, string> = { nl: "nl-BE", en: "en-GB", de: "de-DE" };
 
@@ -327,6 +328,11 @@ export default function EventDetailScreen() {
     let failed = 0;
     for (const [i, asset] of assets.entries()) {
       try {
+        // Een video boven de bucketlimiet meteen weigeren, met zijn maat
+        // erbij: anders ging hij eerst helemaal de lijn over voor een vage
+        // serverfout. Een foto wordt hieronder nog verkleind, dus die niet.
+        const tooBig = asset.type === "video" ? tooLargeMessage("event-photos", asset.fileSize, "Deze video") : null;
+        if (tooBig) throw new PlainError(tooBig);
         // Foto's verkleind vóór de upload; een video gaat er onaangeroerd
         // door (lib/image-prep.ts laat hem ook zelf met rust).
         const prepared =

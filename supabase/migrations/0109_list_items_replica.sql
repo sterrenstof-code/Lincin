@@ -1,0 +1,16 @@
+-- 0109 — een weggehaald lijstitem verdwijnt ook bij de anderen (dec 2026).
+--
+-- De lijst luistert via Realtime op `list_items` met `list_id=eq.{lijst}`.
+-- Bij een DELETE stuurt Postgres standaard alleen de primaire sleutel van de
+-- oude rij mee; `list_id` zat er dus niet in, het filter paste nooit, en wie
+-- de lijst open had zag het item gewoon blijven staan tot hij ververste.
+-- Met REPLICA IDENTITY FULL schrijft Postgres de hele oude rij in de WAL.
+--
+-- De app vertrouwt hier niet alleen op: Supabase filtert DELETE-events niet
+-- altijd (en met RLS kan de oude rij weer tot de sleutel ingekort worden),
+-- dus lib/api/shared-lists.ts luistert daarnaast ongefilterd op DELETE en
+-- kijkt zelf of het id op de open lijst staat.
+--
+-- Prijs: iets meer WAL per update/delete op deze tabel. Lijstitems zijn
+-- kort en weinig; dat is verwaarloosbaar.
+alter table public.list_items replica identity full;

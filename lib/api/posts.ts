@@ -9,6 +9,7 @@ import { listFeedActivityEvents, listMemoryPosts, type ActivityEventWithActor } 
 import { listMySharedLists, type SharedListWithDetails } from "./shared-lists";
 import type { LinkPreview } from "./unfurl";
 import { sniffImageType, uploadBody } from "../upload-body";
+import { uploadFileToBucket } from "../storage-upload";
 
 /**
  * Vondsten ("finds") — de inhoud van de feed.
@@ -353,12 +354,12 @@ export async function createFind(args: {
     const ext = extFromUri(args.videoUri, "mp4");
     const path = `${args.userId}/${postId}-clip.${ext}`;
     const contentType = contentTypeForExt(ext);
-    const bytes = await uriToBytes(args.videoUri);
-    const blob = uploadBody(bytes, contentType);
-    const { error: upErr } = await supabase.storage
-      .from(POSTS_BUCKET)
-      .upload(path, blob, { contentType, upsert: false });
-    if (upErr) {
+    // Vanaf schijf en niet via `uriToBytes`: een clip van 50 MB als base64
+    // in JS is op een iPhone genoeg om de app te laten sluiten. De helper
+    // weigert ook vooraf wat boven de bucketlimiet ligt, met een echte zin.
+    try {
+      await uploadFileToBucket(POSTS_BUCKET, path, args.videoUri, contentType);
+    } catch (upErr) {
       await supabase.storage.from(POSTS_BUCKET).remove(uploadedPaths).catch(() => {});
       throw upErr;
     }

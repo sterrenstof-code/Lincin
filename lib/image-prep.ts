@@ -58,6 +58,7 @@ export async function prepareImageForUpload(
     mimeType,
     width,
     height,
+    format,
   }: {
     maxDim?: number;
     quality?: number;
@@ -66,17 +67,26 @@ export async function prepareImageForUpload(
     /** De maten van de kiezer, als die er zijn: dan hoeft een kleine foto niet eerst gedecodeerd te worden. */
     width?: number | null;
     height?: number | null;
+    /**
+     * `"jpeg"`: altijd JPEG eruit, ook voor een PNG of GIF (eerste beeld).
+     * Voor de avatars-bucket, die alleen jpeg/png/webp tot 2 MB neemt: een
+     * PNG-schermafbeelding van een paar MB werd daar geweigerd. Een video
+     * blijft ook dan onaangeroerd.
+     */
+    format?: "jpeg";
   } = {},
 ): Promise<PreparedImage> {
+  const forceJpeg = format === "jpeg";
   const kind = kindOf(uri, mimeType);
   const original: PreparedImage = { uri, mimeType: mimeType ?? undefined, width: width ?? undefined, height: height ?? undefined };
-  if (kind === "passthrough") return original;
+  if (kind === "passthrough" && !(forceJpeg && !isVideo(uri, mimeType))) return original;
   // De kiezer kende de maat al en die is klein genoeg: niets te doen. Behalve
-  // voor HEIC: dat moet altijd JPEG worden, ook klein. Chrome en Firefox
-  // tonen geen HEIC, en de beeldomzetter van Supabase slaat hem over — een
-  // iPhone-foto die klein genoeg bleef was op web een kapot beeld.
+  // als het formaat om moet: HEIC moet altijd JPEG worden, ook klein. Chrome
+  // en Firefox tonen geen HEIC, en de beeldomzetter van Supabase slaat hem
+  // over — een iPhone-foto die klein genoeg bleef was op web een kapot beeld.
+  const mustConvert = kind === "heic" || (forceJpeg && !isJpeg(uri, mimeType));
   const known = !!width && !!height;
-  if (kind !== "heic" && known && Math.max(width!, height!) <= maxDim) return original;
+  if (!mustConvert && known && Math.max(width!, height!) <= maxDim) return original;
 
   let mod: typeof import("expo-image-manipulator");
   try {
@@ -107,12 +117,12 @@ export async function prepareImageForUpload(
       if (!w || !h) return original;
     }
     const tooBig = Math.max(w, h) > maxDim;
-    if (!tooBig && kind !== "heic") return { ...original, width: w, height: h };
+    if (!tooBig && !mustConvert) return { ...original, width: w, height: h };
     // Alleen de langste kant vast; de andere rekent de omzetter mee.
     if (tooBig) ctx.resize(w >= h ? { width: maxDim } : { height: maxDim });
     const resized = await ctx.renderAsync();
     rendered.push(resized);
-    const png = kind === "png";
+    const png = kind === "png" && !forceJpeg;
     const saved = await resized.saveAsync({ compress: quality, format: png ? SaveFormat.PNG : SaveFormat.JPEG });
     return { uri: saved.uri, mimeType: png ? "image/png" : "image/jpeg", width: saved.width, height: saved.height };
   } catch {
@@ -146,6 +156,20 @@ export async function prepareImagesForUpload(
     out.push(await prepareImageForUpload(a.uri, { mimeType: a.mimeType, width: a.width, height: a.height }));
   }
   return out;
+}
+
+function extOf(uri: string): string {
+  return uri.match(/\.([a-zA-Z0-9]+)(?:\?.*)?$/)?.[1]?.toLowerCase() ?? "";
+}
+
+function isVideo(uri: string, mimeType?: string | null): boolean {
+  return !!mimeType?.toLowerCase().startsWith("video/") || ["mp4", "mov", "m4v", "webm"].includes(extOf(uri));
+}
+
+function isJpeg(uri: string, mimeType?: string | null): boolean {
+  const mime = (mimeType ?? "").toLowerCase();
+  if (mime) return mime === "image/jpeg" || mime === "image/jpg";
+  return ["jpg", "jpeg"].includes(extOf(uri));
 }
 
 /**

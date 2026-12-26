@@ -21,10 +21,21 @@ const GRACE_MS = 60_000;
  * maakt de app even `inactive`, en daar mag het slot niet opnieuw op
  * vallen. Afdekken gebeurt wel al bij `inactive`, behalve tijdens die vraag.
  */
+/**
+ * Op slot of niet, buiten het onderdeel bewaard: een wissel tussen licht en
+ * donker hertekent op de telefoon de hele boom (app/_layout.tsx), en dan
+ * begon het slot opnieuw dicht en vroeg Face ID midden in het gebruik.
+ */
+let lockedNow = true;
+
 export function AppLock() {
   const { session, signOut } = useAuth();
   const { enabled, biometry } = useAppLock();
-  const [locked, setLocked] = useState(true);
+  const [locked, setLockedState] = useState(lockedNow);
+  const setLocked = useCallback((v: boolean) => {
+    lockedNow = v;
+    setLockedState(v);
+  }, []);
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const awayAt = useRef<number | null>(null);
@@ -36,12 +47,12 @@ export function AppLock() {
     const ok = await authenticate("Ontgrendel Lincin");
     setBusy(false);
     if (ok) setLocked(false);
-  }, []);
+  }, [setLocked]);
 
   // Uit (of nog niet ingelogd): niets op slot. Aan: op slot tot ontgrendeld.
   useEffect(() => {
     if (enabled === false || !session) setLocked(false);
-  }, [enabled, session]);
+  }, [enabled, session, setLocked]);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => {
@@ -59,7 +70,7 @@ export function AppLock() {
       }
     });
     return () => sub.remove();
-  }, []);
+  }, [setLocked]);
 
   const showLock = !!session && enabled === true && locked;
 

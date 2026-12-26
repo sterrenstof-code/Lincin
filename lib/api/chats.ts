@@ -403,10 +403,34 @@ export async function fetchMemberLastRead(
  */
 export function subscribeToChatMemberUpdates(
   chatId: string,
-  onChange: (userId: string, at: { read: string | null; delivered: string | null }) => void
+  onChange: (userId: string, at: { read: string | null; delivered: string | null }) => void,
+  /**
+   * Iemand kwam erbij of ging weg. Op hetzelfde kanaal, dus geen extra
+   * verbinding: wie het gesprek open heeft, hoort het meteen — anders
+   * versleutelde hij nog een minuut voor de oude ledenlijst, en kreeg een
+   * nieuw lid zijn berichten pas na een herstart van de afzender.
+   */
+  onMembership?: () => void
 ): RealtimeChannel {
-  return supabase
-    .channel(uniqueTopic(`chat-members-read:${chatId}`))
+  const channel = supabase.channel(uniqueTopic(`chat-members-read:${chatId}`));
+  if (onMembership) {
+    channel
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "chat_members", filter: `chat_id=eq.${chatId}` },
+        () => onMembership()
+      )
+      // DELETE laat zich niet filteren (Supabase), maar de sleutel van
+      // chat_members is (chat_id, user_id), dus `old` draagt chat_id wel.
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "chat_members" },
+        (payload) => {
+          if ((payload.old as { chat_id?: string })?.chat_id === chatId) onMembership();
+        }
+      );
+  }
+  return channel
     .on(
       "postgres_changes",
       {
@@ -691,4 +715,28 @@ export function shareMyMessagesOnce(myUserId: string, chatId?: string): void {
   if (sharedThisSession.has(key)) return;
   sharedThisSession.add(key);
   void shareMyMessagesWithMembers(myUserId, chatId);
+}
+
+/**
+ * De leden van een open gesprek veranderden (zie `onMembership` hierboven).
+ *
+ * De ontvangers vergeten, zodat het volgende bericht ook voor de nieuwkomer
+ * versleuteld wordt, en je eigen eerdere berichten opnieuw delen — de
+ * eenmalige ronde per sessie was al geweest. Een korte wachttijd maakt van
+ * drie leden tegelijk toevoegen één ronde in plaats van drie.
+ */
+const membershipTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+export function chatMembersChanged(myUserId: string, chatId: string): void {
+  forgetChatRecipients(chatId);
+  const prev = membershipTimers.get(chatId);
+  if (prev) clearTimeout(prev);
+  membershipTimers.set(
+    chatId,
+    setTimeout(() => {
+      membershipTimers.delete(chatId);
+      forgetChatRecipients(chatId);
+      void shareMyMessagesWithMembers(myUserId, chatId);
+    }, 1500)
+  );
 }

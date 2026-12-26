@@ -491,7 +491,16 @@ export function subscribeToChatMessages(
    * onderbreking en meldt dan opnieuw "SUBSCRIBED" — het teken om op te
    * halen wat er in de tussentijd gemist is.
    */
-  onStatus?: (status: string) => void
+  onStatus?: (status: string) => void,
+  /**
+   * Aanpassen en verwijderen, live. Zonder dit zag de ander een bewerkt of
+   * weggehaald bericht pas na het opnieuw openen van het gesprek.
+   */
+  changes?: {
+    onUpdate?: (msg: DecryptedMessage) => void;
+    /** Alleen het id: zie de DELETE-tak hieronder. */
+    onDelete?: (messageId: string) => void;
+  }
 ): RealtimeChannel {
   const channel = supabase
     .channel(uniqueTopic(`chat:${chatId}`))
@@ -508,9 +517,89 @@ export function subscribeToChatMessages(
         const [decrypted] = await decryptRows([row], myUserId);
         if (decrypted) onMessage(decrypted);
       }
-    )
-    .subscribe((status) => onStatus?.(status));
+    );
+  if (changes?.onUpdate) {
+    const onUpdate = changes.onUpdate;
+    channel.on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "messages",
+        filter: `chat_id=eq.${chatId}`,
+      },
+      async (payload) => {
+        // Zelfde weg als een nieuw bericht: de cache-sleutel bevat
+        // `edited_at`, dus de nieuwe versie wordt echt opnieuw ontsleuteld.
+        const row = payload.new as MessageRow;
+        const [decrypted] = await decryptRows([row], myUserId);
+        if (decrypted) onUpdate(decrypted);
+      }
+    );
+  }
+  if (changes?.onDelete) {
+    const onDelete = changes.onDelete;
+    // `messages` staat niet op REPLICA IDENTITY FULL, dus een DELETE draagt
+    // alleen de sleutel (`id`) en laat zich ook niet op chat_id filteren.
+    // Het scherm haalt het id gewoon weg; staat het er niet, dan gebeurt er
+    // niets.
+    channel.on(
+      "postgres_changes",
+      { event: "DELETE", schema: "public", table: "messages" },
+      (payload) => {
+        const old = payload.old as { id?: string; chat_id?: string } | null;
+        if (!old?.id) return;
+        if (old.chat_id && old.chat_id !== chatId) return;
+        onDelete(old.id);
+      }
+    );
+  }
+  channel.subscribe((status) => onStatus?.(status));
   return channel;
+}
+
+/**
+ * Welke van deze berichten er nog zijn.
+ *
+ * Voor het bijwerken na een onderbreking: een DELETE die viel terwijl het
+ * kanaal weg was, komt nooit meer langs, en `fetchMessagesSince` kijkt
+ * alleen naar nieuwere berichten. Eén goedkope vraag op id, zonder inhoud.
+ */
+export async function fetchExistingMessageIds(
+  chatId: string,
+  ids: string[]
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const { data, error } = await supabase
+    .from("messages")
+    .select("id")
+    .eq("chat_id", chatId)
+    .in("id", ids)
+    .abortSignal(timeoutSignal());
+  if (error) throw error;
+  return new Set((data ?? []).map((r: { id: string }) => r.id));
+}
+
+/**
+ * Wat er sinds `since` aangepast werd in een gesprek — voor hetzelfde
+ * bijwerken na een onderbreking, maar dan voor bewerkte berichten.
+ */
+export async function fetchMessagesEditedSince(
+  chatId: string,
+  myUserId: string,
+  since: string,
+  limit = 100
+): Promise<DecryptedMessage[]> {
+  const { data, error } = await supabase
+    .from("messages")
+    .select(MESSAGE_COLUMNS)
+    .eq("chat_id", chatId)
+    .gt("edited_at", since)
+    .order("edited_at", { ascending: true })
+    .limit(limit)
+    .abortSignal(timeoutSignal());
+  if (error) throw error;
+  return decryptRows((data ?? []) as MessageRow[], myUserId);
 }
 
 // ---------- attachments ----------

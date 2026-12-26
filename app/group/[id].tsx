@@ -96,8 +96,9 @@ export default function GroupInfoScreen() {
     const asset = result.assets[0];
     setAvatarUploading(true);
     try {
-      // Een groepsfoto is een avatar: 1024 aan de langste kant is ruim (lib/image-prep.ts).
-      const prepared = await prepareImageForUpload(asset.uri, { maxDim: 1024, mimeType: asset.mimeType, width: asset.width, height: asset.height });
+      // Een groepsfoto is een avatar: 1024 aan de langste kant is ruim, en
+      // altijd JPEG — de avatars-bucket weigert HEIC, GIF en alles boven 2 MB.
+      const prepared = await prepareImageForUpload(asset.uri, { maxDim: 1024, mimeType: asset.mimeType, width: asset.width, height: asset.height, format: "jpeg" });
       const bytes = await uriToBytes(prepared.uri);
       const url = await uploadGroupAvatar(chatId, myUserId, bytes, prepared.mimeType ?? "image/jpeg");
       setLocalAvatarUrl(url);

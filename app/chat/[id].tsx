@@ -15,7 +15,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import * as DocumentPicker from "expo-document-picker";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -66,6 +66,7 @@ import {
   chatAvatarUrl,
   otherMember,
   shareMyMessagesOnce,
+  chatMembersChanged,
   subscribeToChatMemberUpdates,
   watchMyChatList,
   type ChatWithMembers,
@@ -79,6 +80,8 @@ import {
   fetchEarlierMessages,
   fetchMessages,
   fetchMessagesByIds,
+  fetchExistingMessageIds,
+  fetchMessagesEditedSince,
   fetchMessagesSince,
   getChatRecipients,
   sendMessage,
@@ -91,6 +94,7 @@ import {
   type SharedPlace,
 } from "@/lib/api/messages";
 import { getProfile } from "@/lib/api/profiles";
+import { setOpenChat } from "@/lib/push";
 import {
   addReaction,
   groupReactions,
@@ -258,6 +262,36 @@ function mergeIncoming(
     return next;
   }
   return [...prev, msg];
+}
+
+/**
+ * Een aangepast bericht op zijn plek vervangen. Staat het er niet (een
+ * oudere pagina die niet geladen is), dan verandert er niets. Lukt het
+ * ontsleutelen van de nieuwe versie niet, dan blijft de oude staan: liever
+ * de vorige tekst dan een lege bubbel.
+ */
+function mergeUpdated(
+  prev: DecryptedMessage[] | null,
+  msg: DecryptedMessage
+): DecryptedMessage[] | null {
+  if (!prev) return prev;
+  const i = prev.findIndex((m) => m.id === msg.id);
+  if (i < 0) return prev;
+  if (!msg.content && prev[i].content) return prev;
+  const next = prev.slice();
+  next[i] = msg;
+  return next;
+}
+
+/** Wie een bericht stuurt, is niet meer aan het typen. */
+function stopTyping(
+  prev: Map<string, { name: string; expiresAt: number }>,
+  senderIds: string[]
+) {
+  if (!senderIds.some((u) => prev.has(u))) return prev;
+  const next = new Map(prev);
+  for (const u of senderIds) next.delete(u);
+  return next;
 }
 
 /**
@@ -683,6 +717,10 @@ export function ChatDetail({
      * het laatste bericht bijkwam.
      */
     let catchingUp = false;
+    // Vanaf wanneer bewerkingen opgehaald moeten worden. Met marge: de klok
+    // van dit toestel en die van de server lopen niet gelijk.
+    const SYNC_MARGIN_MS = 5 * 60_000;
+    let syncedAt = new Date(Date.now() - SYNC_MARGIN_MS).toISOString();
     const catchUp = async () => {
       if (cancelled || catchingUp) return;
       const current = messagesRef.current;
@@ -693,9 +731,31 @@ export function ChatDetail({
         const fresh = last
           ? await fetchMessagesSince(id, myUserId, last.created_at)
           : await fetchMessages(id, myUserId);
-        if (cancelled || fresh.length === 0) return;
+        // Wat er in de tussentijd aangepast of weggehaald werd, komt ook
+        // niet meer langs het kanaal. Alleen de laatste 100: een id-lijst
+        // moet in een URL passen, en ouder dan dat zie je zelden.
+        const syncFrom = syncedAt;
+        syncedAt = new Date(Date.now() - SYNC_MARGIN_MS).toISOString();
+        const shownIds = current
+          .filter((m) => !m.id.startsWith("optimistic-"))
+          .slice(-100)
+          .map((m) => m.id);
+        const [stillThere, edited] = await Promise.all([
+          fetchExistingMessageIds(id, shownIds).catch(() => null),
+          fetchMessagesEditedSince(id, myUserId, syncFrom).catch(() => [] as DecryptedMessage[]),
+        ]);
+        if (cancelled) return;
+        if (stillThere) {
+          const gone = new Set(shownIds.filter((x) => !stillThere.has(x)));
+          if (gone.size > 0) {
+            setMessages((prev) => (prev ? prev.filter((m) => !gone.has(m.id)) : prev));
+          }
+        }
+        if (edited.length > 0) setMessages((prev) => edited.reduce(mergeUpdated, prev));
+        if (fresh.length === 0) return;
         markMessagesDelivered(fresh, myUserId);
         setMessages((prev) => fresh.reduce(mergeIncoming, prev));
+        setTyping((prev) => stopTyping(prev, fresh.map((m) => m.sender_id)));
         if (fresh.some((m) => m.sender_id !== myUserId)) readIfAttentive();
       } catch {
         // Volgende herverbinding of terugkeer probeert het opnieuw.
@@ -713,6 +773,9 @@ export function ChatDetail({
         // dubbele melding valt weg in `markChatDelivered`.
         markMessagesDelivered([msg], myUserId);
         setMessages((prev) => mergeIncoming(prev, msg));
+        // Het bericht is er: "… is aan het typen" hoeft niet nog vijf
+        // seconden te blijven staan.
+        setTyping((prev) => stopTyping(prev, [msg.sender_id]));
         // Markeer gelezen, als je kijkt. De chatlijst telt een bericht in
         // een open gesprek dan niet als ongelezen (zie
         // `applyIncomingMessage`), dus hier valt in de cache hoogstens een
@@ -725,6 +788,15 @@ export function ChatDetail({
         if (status !== "SUBSCRIBED") return;
         if (subscribedOnce) void catchUp();
         subscribedOnce = true;
+      },
+      {
+        onUpdate: (msg) => setMessages((prev) => mergeUpdated(prev, msg)),
+        onDelete: (messageId) =>
+          setMessages((prev) =>
+            prev && prev.some((m) => m.id === messageId)
+              ? prev.filter((m) => m.id !== messageId)
+              : prev
+          ),
       }
     );
 
@@ -776,10 +848,16 @@ export function ChatDetail({
         return next;
       });
     };
-    const readChannel = subscribeToChatMemberUpdates(id, (userId, at) => {
-      setIfChanged(setOtherMembersLastRead, userId, at.read);
-      setIfChanged(setOtherMembersLastDelivered, userId, at.delivered);
-    });
+    const readChannel = subscribeToChatMemberUpdates(
+      id,
+      (userId, at) => {
+        setIfChanged(setOtherMembersLastRead, userId, at.read);
+        setIfChanged(setOtherMembersLastDelivered, userId, at.delivered);
+      },
+      // Een lid erbij of eraf: vanaf het volgende bericht de nieuwe
+      // ledenlijst, en mijn eerdere berichten ook voor de nieuwkomer.
+      () => chatMembersChanged(myUserId, id)
+    );
 
     // Berichten in ANDERE chats — zodat de back-button-badge live updatet
     // als er ergens een nieuw bericht binnenkomt terwijl ik hier zit. Het
@@ -811,6 +889,17 @@ export function ChatDetail({
   useEffect(() => {
     if (id && messages) rememberThread(id, messages);
   }, [id, messages]);
+
+  // Vooraan = dit gesprek: geen push-banner voor berichten die je hier al
+  // ziet binnenkomen, en een tik op een melding opent het niet nog eens
+  // (lib/push.ts). Op focus en niet op mount: een gesprek onder in de stack
+  // staat niet voor je.
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      return setOpenChat(String(id));
+    }, [id])
+  );
 
   // Kom je via "Bericht aan": de bijdrage boven het tekstveld, de cursor erin.
   useEffect(() => {
@@ -994,6 +1083,11 @@ export function ChatDetail({
     const results = emojiVoorstellen(text);
     setEmojiList(results.length > 0 ? results : null);
   }
+
+  // Het bijschrift en de naam van een plek krijgen dezelfde `:`-voorstellen
+  // als de schrijfbalk; afgeleid uit de tekst zelf, dus geen eigen state.
+  const captionEmoji = emojiVoorstellen(pendingCaption);
+  const placeEmoji = emojiVoorstellen(placeName);
 
   function applyEmoji(name: string, emoji: string) {
     const replaced = zetEmoji(draft, emoji);
@@ -2340,25 +2434,7 @@ export function ChatDetail({
 
           {/* Emoji autocomplete (:naam → emoji) */}
           {emojiList && emojiList.length > 0 && (
-            <View className="px-3 pb-1">
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyboardShouldPersistTaps="always"
-                contentContainerStyle={{ gap: 6, paddingVertical: 6 }}
-              >
-                {emojiList.map(({ name, emoji }) => (
-                  <Pressable
-                    key={name}
-                    onPress={() => applyEmoji(name, emoji)}
-                    className="bg-paper px-3 py-2 flex-row items-center gap-2"
-                  >
-                    <Text style={{ fontSize: 20 }}>{emoji}</Text>
-                    <Text className="text-ink-muted text-xs">:{name}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </View>
+            <EmojiStrook lijst={emojiList} onKies={applyEmoji} />
           )}
 
           {/* Mention autocomplete */}
@@ -2546,10 +2622,13 @@ export function ChatDetail({
             {pendingPlace ? (
               <View style={{ borderTopWidth: 1, borderTopColor: color("ink"), backgroundColor: color("paper"), padding: 12, gap: 10 }}>
                 <Place place={placeName.trim() || placeCoords(pendingPlace)} coords={placeCoords(pendingPlace)} height={96} hue={hueFor(myUserId)} />
+                {placeEmoji.length > 0 && (
+                  <EmojiStrook lijst={placeEmoji} onKies={(_, e) => setPlaceName((v) => zetEmoji(v, e))} />
+                )}
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <TextInput
                     value={placeName}
-                    onChangeText={setPlaceName}
+                    onChangeText={(t) => setPlaceName(replaceEmoticons(t))}
                     placeholder="Naam van de plek (mag leeg)"
                     placeholderTextColor={color("ink", "inkDim")}
                     style={[serif(), { flex: 1, minWidth: 0, fontSize: 17, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color("ink"), color: color("ink") }, Platform.OS === "web" ? ({ outlineWidth: 0 } as object) : null]}
@@ -3023,10 +3102,13 @@ export function ChatDetail({
                   Schrijf er iets bij <Text style={{ fontWeight: "400", textTransform: "none", letterSpacing: 0 }}>(mag ook leeg)</Text>
                 </Text>
               )}
+              {captionEmoji.length > 0 && (
+                <EmojiStrook lijst={captionEmoji} onKies={(_, e) => setPendingCaption((v) => zetEmoji(v, e))} />
+              )}
               <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
                 <TextInput
                   value={pendingCaption}
-                  onChangeText={setPendingCaption}
+                  onChangeText={(t) => setPendingCaption(replaceEmoticons(t))}
                   placeholder={pendingImages && pendingImages.length > 1 ? "Wat wil je over deze foto's zeggen?" : "Wat wil je over deze foto zeggen?"}
                   placeholderTextColor="rgba(255,255,255,0.55)"
                   accessibilityLabel="Bijschrift"
@@ -3272,8 +3354,13 @@ function EditBar({
   onCancel: () => void;
 }) {
   const [value, setValue] = useState(text);
+  // `:` geeft overal emoji-voorstellen, ook bij het aanpassen van een bericht.
+  const emojiLijst = emojiVoorstellen(value);
   return (
     <ComposerInset style={{ paddingTop: space.md }}>
+      {emojiLijst.length > 0 && (
+        <EmojiStrook lijst={emojiLijst} onKies={(_, e) => setValue((v) => zetEmoji(v, e))} />
+      )}
       {/* Dezelfde vorm als de antwoordbalk — kantlijn, tekst, twee stille
           iconen. Stond eerder op amber en groen: twee kleuren die nergens
           anders in de app voorkomen, op de plek waar het net rustig moest
@@ -3284,7 +3371,7 @@ function EditBar({
         />
         <TextInput
           value={value}
-          onChangeText={setValue}
+          onChangeText={(t) => setValue(replaceEmoticons(t))}
           autoFocus
           multiline
           className="flex-1 text-base"
@@ -3333,6 +3420,43 @@ function EditBar({
   );
 }
 
+
+/**
+ * De rij emoji-voorstellen boven een tekstveld (`:naam` → emoji).
+ *
+ * Eén vorm voor elk veld in het gesprek — de schrijfbalk, het aanpassen,
+ * het bijschrift en de naam van een plek — zodat `:` overal hetzelfde doet.
+ * De lijst komt van `emojiVoorstellen`, het invullen van `zetEmoji`.
+ */
+function EmojiStrook({
+  lijst,
+  onKies,
+}: {
+  lijst: { name: string; emoji: string }[];
+  onKies: (name: string, emoji: string) => void;
+}) {
+  return (
+    <View className="px-3 pb-1">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="always"
+        contentContainerStyle={{ gap: 6, paddingVertical: 6 }}
+      >
+        {lijst.map(({ name, emoji }) => (
+          <Pressable
+            key={name}
+            onPress={() => onKies(name, emoji)}
+            className="bg-paper px-3 py-2 flex-row items-center gap-2"
+          >
+            <Text style={{ fontSize: 20 }}>{emoji}</Text>
+            <Text className="text-ink-muted text-xs">:{name}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
 
 /**
  * Wikkelt de bubbel in een gesture-herkenner, of laat hem met rust.

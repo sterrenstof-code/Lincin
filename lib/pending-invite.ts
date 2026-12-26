@@ -24,39 +24,36 @@
  * terugkeer vanaf een heel ander adres. Wat die reis overleeft is opslag,
  * niet een queryparameter.
  *
- * `localStorage` op web, en op native niets: daar komt de deep-link in
- * dezelfde app-sessie terug en blijft dit gewoon in het geheugen staan. Eén
- * variabele plus de opslag ernaast dekt allebei.
+ * AsyncStorage op beide (op web is dat gewoon `localStorage`, onder
+ * dezelfde sleutel als vroeger). Op native stond hij eerst alleen in het
+ * geheugen, in de veronderstelling dat de deep-link in dezelfde app-sessie
+ * terugkomt. Maar wie zich aanmeldt gaat naar Mail om te bevestigen, en
+ * iOS sluit de app in de achtergrond zonder te vragen — dan was de
+ * uitnodiging weg. De variabele in het geheugen blijft als snelle weg en
+ * als vangnet als de opslag weigert.
  *
  * De code wordt verbruikt zodra hij gebruikt is (`takePendingInvite`), niet
  * alleen gelezen. Anders sleept iedere volgende start je terug naar
  * hetzelfde event, ook nadat je er al in zat.
  */
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
 const KEY = "lincin.pendingInvite";
 
 let memory: string | null = null;
-
-function store(): Storage | null {
-  try {
-    if (typeof window === "undefined") return null;
-    return window.localStorage ?? null;
-  } catch {
-    // Privémodus of geblokkeerde opslag. Het geheugen draagt het dan.
-    return null;
-  }
-}
+let taking: Promise<string | null> | null = null;
 
 /** Onthouden dat er nog een uitnodiging open staat. */
 export function rememberPendingInvite(code: string): void {
   const clean = code.trim();
   if (!clean) return;
   memory = clean;
-  try {
-    store()?.setItem(KEY, clean);
-  } catch {
+  // Niet wachten: de aanroeper navigeert meteen door, en `memory` dekt de
+  // tijd tot de schrijfactie klaar is.
+  AsyncStorage.setItem(KEY, clean).catch(() => {
     // Vol of geweigerd; `memory` blijft over.
-  }
+  });
 }
 
 /**
@@ -65,23 +62,23 @@ export function rememberPendingInvite(code: string): void {
  * Geen aparte `peek`/`clear`: elke aanroeper die hem leest gaat er ook
  * naartoe navigeren, en een code die blijft staan stuurt je bij élke
  * volgende start opnieuw naar hetzelfde event.
+ *
+ * Twee aanroepen tegelijk (een effect dat in dev twee keer draait) krijgen
+ * hetzelfde antwoord; anders at de eerste hem op en kreeg de tweede, die
+ * wél bleef staan, niets.
  */
-export function takePendingInvite(): string | null {
-  let code = memory;
-  if (!code) {
-    try {
-      code = store()?.getItem(KEY) ?? null;
-    } catch {
-      code = null;
-    }
-  }
-  memory = null;
-  try {
-    store()?.removeItem(KEY);
-  } catch {
-    // Niets aan te doen, en de code is hierboven al uit het geheugen.
-  }
-  return code;
+export function takePendingInvite(): Promise<string | null> {
+  if (taking) return taking;
+  taking = (async () => {
+    let code = memory;
+    memory = null;
+    if (!code) code = await AsyncStorage.getItem(KEY).catch(() => null);
+    await AsyncStorage.removeItem(KEY).catch(() => {});
+    return code;
+  })().finally(() => {
+    taking = null;
+  });
+  return taking;
 }
 
 /**
@@ -96,8 +93,8 @@ export function rememberPendingFriendCode(code: string): void {
 }
 
 /** Wat er nog wacht: een event (`/e/`) of een vriendcode (`/c/`). */
-export function takePendingAction(): { kind: "event" | "friend"; code: string } | null {
-  const raw = takePendingInvite();
+export async function takePendingAction(): Promise<{ kind: "event" | "friend"; code: string } | null> {
+  const raw = await takePendingInvite();
   if (!raw) return null;
   return raw.startsWith(FRIEND_PREFIX)
     ? { kind: "friend", code: raw.slice(FRIEND_PREFIX.length) }

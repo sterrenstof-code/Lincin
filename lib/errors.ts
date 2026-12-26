@@ -35,6 +35,13 @@
 /** De laatste zin, als geen enkele regel past. */
 const FALLBACK = "Er ging iets mis. Probeer het opnieuw.";
 
+/**
+ * Een fout waarvan de tekst al leesbaar is, zoals "Deze video is 80 MB; het
+ * kan tot 50 MB." `humanizeError` laat hem staan in plaats van hem door de
+ * regels hieronder te halen.
+ */
+export class PlainError extends Error {}
+
 type Rule = { match: RegExp; say: string };
 
 /**
@@ -103,6 +110,12 @@ export function humanizeError(
   context: string,
   fallback: string = FALLBACK
 ): string {
+  // Een zin die we zelf al voor mensen schreven (zie `PlainError`) gaat
+  // ongewijzigd door; anders maakte de regel "te groot" er altijd 100 MB van.
+  if (err instanceof PlainError) {
+    console.warn(`[${context}]`, err.message);
+    return err.message;
+  }
   const raw =
     (err as { message?: string } | null)?.message ??
     String(err ?? "onbekende fout");

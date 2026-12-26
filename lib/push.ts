@@ -72,13 +72,41 @@ export async function setupNotificationChannels(): Promise<void> {
  * (gebruiker is al in de app, dus subtieler).
  */
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (notification) => {
+    // Een bericht in het gesprek dat je nu voor je hebt: dat zie je al
+    // binnenkomen. Een banner per bericht erbovenop was alleen ruis — en
+    // een tik erop opende hetzelfde gesprek nog eens.
+    const data = (notification.request.content.data ?? {}) as Record<string, unknown>;
+    const here = isChatOnScreen(data.chat_id);
+    return {
+      shouldShowBanner: !here,
+      shouldShowList: !here,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    };
+  },
 });
+
+/**
+ * Het gesprek dat nu op het scherm staat (app/chat/[id].tsx zet het bij
+ * focus en haalt het weg bij blur). Eén waarde: er staat er hooguit één
+ * vooraan, ook als er een tweede exemplaar onder in de stack leeft.
+ */
+let openChatId: string | null = null;
+
+/** Zet het open gesprek; de teruggave haalt het weer weg (als het nog dit is). */
+export function setOpenChat(chatId: string): () => void {
+  openChatId = chatId;
+  return () => {
+    if (openChatId === chatId) openChatId = null;
+  };
+}
+
+/** Staat dit gesprek nu vooraan? Neemt een id of een pad (`/chat/<id>`). */
+export function isChatOnScreen(chatIdOrPath: unknown): boolean {
+  if (!openChatId || typeof chatIdOrPath !== "string") return false;
+  return chatIdOrPath === openChatId || chatIdOrPath === `/chat/${openChatId}`;
+}
 
 /**
  * Converteer de URL-safe base64 VAPID public key naar Uint8Array zoals de

@@ -23,7 +23,7 @@ import { randomBytes } from "@stablelib/random";
 import { XChaCha20Poly1305 } from "@stablelib/xchacha20poly1305";
 import { base64ToBytes, bytesToBase64 } from "./base64";
 import { initCryptoRandom } from "./random";
-import { loadIdentity, derivePublicFromPrivate, storeIdentity } from "./keys";
+import { loadIdentity, derivePublicFromPrivate, setIdentityOwner, storeIdentity } from "./keys";
 import { supabase } from "../supabase/client";
 
 const NONCE_BYTES = 24;
@@ -140,9 +140,27 @@ export async function consumeTransferPackage(
   // Leid publieke sleutel af van de private sleutel
   const publicKeyBytes = derivePublicFromPrivate(privateKeyBytes);
 
+  // Dezelfde toets als herstelcode en passkey (lib/auth/bootstrap.ts): past
+  // de sleutel niet bij wat je vrienden van je kennen, dan kwam hij van een
+  // toestel met een oude kopie. Opslaan zou dit toestel ongemerkt doof
+  // maken voor alles wat naar je echte sleutel versleuteld is.
+  const { data: profile, error: profErr } = await supabase
+    .from("profiles")
+    .select("identity_pubkey")
+    .eq("id", userId)
+    .maybeSingle();
+  if (profErr) throw profErr;
+  if (profile?.identity_pubkey && profile.identity_pubkey !== bytesToBase64(publicKeyBytes)) {
+    throw new Error(
+      "Je andere toestel heeft een oude sleutel. Gebruik je herstelcode, of koppel vanaf een toestel waar je berichten wél leesbaar zijn."
+    );
+  }
+
   // Via keys.ts, zodat de sleutels die in het geheugen staan meteen mee
-  // veranderen.
+  // veranderen. Het eigenaarsmerk erbij, zoals bij de andere herstelwegen:
+  // anders behandelt de bootstrap ze later als sleutels van onbekende komaf.
   await storeIdentity({ secretKey: privateKeyBytes, publicKey: publicKeyBytes });
+  await setIdentityOwner(userId);
 
   // Eenmalig gebruik: verwijder de record
   await supabase.from("key_transfers").delete().eq("token", token);

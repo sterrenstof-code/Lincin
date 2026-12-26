@@ -167,8 +167,9 @@ function PhotoStep({ userId, onNext }: { userId: string; onNext: () => void }) {
     setPreview(asset.uri);
     setBusy(true);
     try {
-      // Een avatar: 1024 aan de langste kant is ruim voor retina (zie lib/image-prep.ts).
-      const prepared = await prepareImageForUpload(asset.uri, { maxDim: 1024, mimeType: asset.mimeType, width: asset.width, height: asset.height });
+      // Een avatar: 1024 aan de langste kant is ruim voor retina, en altijd
+      // JPEG: de avatars-bucket weigert HEIC, GIF en alles boven 2 MB.
+      const prepared = await prepareImageForUpload(asset.uri, { maxDim: 1024, mimeType: asset.mimeType, width: asset.width, height: asset.height, format: "jpeg" });
       const bytes = await uriToBytes(prepared.uri);
       const url = await uploadAvatar(userId, bytes, prepared.mimeType ?? "image/jpeg");
       await updateMyProfile(userId, { avatar_url: url });

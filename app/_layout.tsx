@@ -126,8 +126,11 @@ export default function RootLayout() {
         lib/design/type.ts), dus een wissel moet hertekenen. De `key` doet dat.
         Op web zit de kleur in een CSS-variabele en hoeft er niets te gebeuren —
         vandaar dat de key daar constant blijft. */}
+    <AuthProvider>
+    {/* De aanmelding staat búíten de key: een themawissel herlas anders de
+        sessie en de link waarmee de app opende (een wachtwoordherstel kwam
+        dan opnieuw), en startte het opstarten van je sleutel een tweede keer. */}
     <ErrorBoundary key={Platform.OS === "web" ? "app" : scheme}>
-      <AuthProvider>
         <LincinThemeProvider>
         <ThemeProvider value={spec.dark ? DarkTheme : DefaultTheme}>
           {/* De strook onderaan die zegt wat er zojuist misging. Staat hier
@@ -169,8 +172,8 @@ export default function RootLayout() {
           <WebAnalytics />
         </ThemeProvider>
         </LincinThemeProvider>
-      </AuthProvider>
     </ErrorBoundary>
+    </AuthProvider>
     </PersistQueryClientProvider>
   );
 }

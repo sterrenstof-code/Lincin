@@ -148,24 +148,40 @@ export default function ProfileEditScreen() {
     setSaving(true);
     setError(null);
     try {
-      let newAvatarUrl: string | null | undefined = undefined;
-      if (pendingAvatar) {
-        // Een avatar staat nooit groter dan een paar honderd punten; 1024 is
-        // ruim voor retina en scheelt megabytes ten opzichte van het origineel.
-        const prepared = await prepareImageForUpload(pendingAvatar.uri, { maxDim: 1024, mimeType: pendingAvatar.mimeType });
-        const bytes = await uriToBytes(prepared.uri);
-        newAvatarUrl = await uploadAvatar(myUserId, bytes, prepared.mimeType ?? pendingAvatar.mimeType);
-      }
+      /**
+       * Eerst de velden, dan pas de foto. Andersom stond de nieuwe foto al
+       * op `{uid}/avatar.jpg` (zelfde pad, overschreven) vóór de database
+       * "gebruikersnaam bezet" zei: je kreeg de fout, en je oude foto was
+       * toch weg. Nu raakt de foto pas de opslag als de rest bewaard is.
+       */
       await updateMyProfile(myUserId, {
         username: username.toLowerCase(),
         display_name: displayName,
         bio: bio.trim() ? bio.trim() : null,
         links: normalizeLinks(links),
-        ...(newAvatarUrl !== undefined && { avatar_url: newAvatarUrl }),
       });
+      if (pendingAvatar) {
+        try {
+          // Altijd JPEG tot 1024: de avatars-bucket neemt alleen jpeg/png/webp
+          // tot 2 MB, en een HEIC of grote PNG-schermafbeelding viel erbuiten.
+          const prepared = await prepareImageForUpload(pendingAvatar.uri, {
+            maxDim: 1024,
+            mimeType: pendingAvatar.mimeType,
+            format: "jpeg",
+          });
+          const bytes = await uriToBytes(prepared.uri);
+          const url = await uploadAvatar(myUserId, bytes, prepared.mimeType ?? pendingAvatar.mimeType);
+          await updateMyProfile(myUserId, { avatar_url: url });
+        } catch (e: unknown) {
+          // De rest stáát al; zeg dat, zodat je niet alles opnieuw invult.
+          await qc.invalidateQueries({ queryKey: ["profile", myUserId] });
+          setError(`Je profiel is bewaard, je foto niet. ${humanizeError(e, "profile-avatar", "Probeer de foto opnieuw.")}`);
+          return;
+        }
+      }
       await qc.invalidateQueries({ queryKey: ["profile", myUserId] });
       // Je gaat terug naar je profiel; daar staat niet dát het bewaard is.
-      toast.show(newAvatarUrl !== undefined ? "Profiel en foto bewaard." : "Profiel bewaard.");
+      toast.show(pendingAvatar ? "Profiel en foto bewaard." : "Profiel bewaard.");
       safeBack(router, "/(app)/profile");
     } catch (e: any) {
       setError(e?.message ?? "Kon profiel niet opslaan.");

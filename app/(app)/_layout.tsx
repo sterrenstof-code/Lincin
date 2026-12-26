@@ -10,7 +10,7 @@ import { listMyChats, shareMyMessagesOnce, watchMyChatList } from "@/lib/api/cha
 import { listMyFriendships } from "@/lib/api/friends";
 import { countUnreadNotifications, subscribeToNotifications } from "@/lib/api/notifications";
 import { touchLastSeen } from "@/lib/api/profiles";
-import { addNotificationTapListener, offerPushOnce, registerPushToken, setNativeBadge } from "@/lib/push";
+import { addNotificationTapListener, isChatOnScreen, offerPushOnce, registerPushToken, setNativeBadge } from "@/lib/push";
 import { setUnreadBadge } from "@/lib/page-title";
 import { supabase } from "@/lib/supabase/client";
 import { InstallBanner } from "@/components/InstallBanner";
@@ -259,6 +259,8 @@ export default function AppLayout() {
   // Native: expo-notifications tap listener
   useEffect(() => {
     return addNotificationTapListener((data) => {
+      // Staat dat gesprek al vooraan, dan niet nog een exemplaar erop.
+      if (isChatOnScreen(data?.chat_id) || isChatOnScreen(data?.path)) return;
       // `path` zet send-push zelf (zie daar); de rest is voor oudere meldingen.
       // Alleen een pad binnen de app: "//ergens.anders" is een andere site.
       if (typeof data?.path === "string" && /^\/(?![\/\\])/.test(data.path)) {

@@ -1,8 +1,9 @@
-import { Component, type ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { router } from "expo-router";
+import { Component, Fragment, type ReactNode } from "react";
+import { DevSettings, Pressable, Text, View } from "react-native";
 
 type Props = { children: ReactNode };
-type State = { error: Error | null };
+type State = { error: Error | null; resetKey: number };
 
 /**
  * Vangt onverwachte React-render-errors op zodat we niet op een wit scherm
@@ -10,9 +11,9 @@ type State = { error: Error | null };
  * Toont een paper-cream fallback met reload-knop en, in dev, de stacktrace.
  */
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { error: null };
+  state: State = { error: null, resetKey: 0 };
 
-  static getDerivedStateFromError(error: Error): State {
+  static getDerivedStateFromError(error: Error): Partial<State> {
     return { error };
   }
 
@@ -22,16 +23,45 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error("[ErrorBoundary]", error, info.componentStack);
   }
 
-  handleReload = () => {
+  /**
+   * "Herlaad app" moet ook op native écht opnieuw beginnen.
+   *
+   * Eerst zette dit alleen de fout terug, en dan tekende dezelfde boom op
+   * hetzelfde scherm met dezelfde gegevens — een fout die elke keer optreedt
+   * kwam meteen terug, en de knop deed voor je gevoel niets. Nu: de JS
+   * opnieuw laden via expo-updates (in productie), via DevSettings in dev,
+   * en lukt geen van beide, dan de boom van nul (nieuwe `key`) op de feed.
+   */
+  handleReload = async () => {
     if (typeof window !== "undefined" && window.location) {
       window.location.reload();
-    } else {
-      this.setState({ error: null });
+      return;
     }
+    if (typeof __DEV__ !== "undefined" && __DEV__) {
+      DevSettings.reload();
+      return;
+    }
+    try {
+      // Pas hier geladen: een native module bovenaan importeren kan een
+      // build zonder die module al bij het starten laten vallen.
+      const Updates = await import("expo-updates");
+      await Updates.reloadAsync();
+      return;
+    } catch {
+      // Geen expo-updates in deze build, of uitgeschakeld: val terug.
+    }
+    this.setState((s) => ({ error: null, resetKey: s.resetKey + 1 }));
+    setTimeout(() => {
+      try {
+        router.replace("/(app)/feed");
+      } catch {
+        // Navigatie nog niet klaar; de nieuwe boom begint dan bij de start.
+      }
+    }, 0);
   };
 
   render() {
-    if (!this.state.error) return this.props.children;
+    if (!this.state.error) return <Fragment key={this.state.resetKey}>{this.props.children}</Fragment>;
     const isDev = typeof __DEV__ !== "undefined" && __DEV__;
     return (
       <View className="flex-1 bg-desk items-center justify-center px-8">
@@ -44,7 +74,7 @@ export class ErrorBoundary extends Component<Props, State> {
             is dat genoeg. Blijft het terugkomen, geef ons een seintje.
           </Text>
           <Pressable
-            onPress={this.handleReload}
+            onPress={() => void this.handleReload()}
             className="bg-ink active:bg-ink-soft px-6 py-3 items-center"
           >
             <Text className="text-cream font-semibold">Herlaad app</Text>

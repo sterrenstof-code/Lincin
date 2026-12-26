@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View, type ViewStyle } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -83,9 +83,15 @@ export default function ListDetailScreen() {
     }
   }
 
+  // Voor de DELETE-luisteraar (ongefilterd, zie subscribeToListItems): staat
+  // het weggehaalde id op déze lijst? Een ref, want het kanaal leeft langer
+  // dan één render.
+  const itemIds = useRef<Set<string>>(new Set());
+  itemIds.current = new Set(list?.items.map((i) => i.id) ?? []);
+
   useEffect(() => {
     load();
-    const channel = subscribeToListItems(id!, load);
+    const channel = subscribeToListItems(id!, load, (itemId) => itemIds.current.has(itemId));
     return () => { supabase.removeChannel(channel); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);

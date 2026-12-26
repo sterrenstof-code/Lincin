@@ -2,10 +2,9 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 
 import { supabase } from "../supabase/client";
 import { IMG, signedImageUrl, signedImageUrls } from "../media";
-import { uriToBytes } from "../crypto/file";
 import { getProfiles, type Profile } from "./profiles";
 import { uniqueTopic } from "@/lib/supabase/channel";
-import { uploadBody } from "../upload-body";
+import { uploadFileToBucket } from "../storage-upload";
 
 export type EventRevealMode = "during" | "after" | "delayed";
 
@@ -162,22 +161,16 @@ function guessExt(mime: string | undefined, uri: string): string {
 
 /**
  * Upload een lokale media-URI naar de event-photos bucket op het opgegeven pad.
- * Leest de bytes cross-platform (native: expo-file-system base64, web: fetch)
- * zodat de upload ook op iOS/Android betrouwbaar is (een kale fetch(uri).blob()
- * levert daar vaak lege bestanden op).
+ * Op native rechtstreeks vanaf schijf (lib/storage-upload.ts): een video van
+ * 100 MB eerst als base64 in JS lezen liet iOS de app sluiten. Op web via
+ * fetch + Blob, zoals altijd.
  */
 async function uploadToEventBucket(
   path: string,
   uri: string,
   mimeType: string | undefined
 ): Promise<void> {
-  const bytes = await uriToBytes(uri);
-  const contentType = mimeType || "application/octet-stream";
-  const blob = uploadBody(bytes, contentType);
-  const { error } = await supabase.storage
-    .from(EVENT_BUCKET)
-    .upload(path, blob, { contentType });
-  if (error) throw error;
+  await uploadFileToBucket(EVENT_BUCKET, path, uri, mimeType || "application/octet-stream");
 }
 
 // ---------- API ----------
