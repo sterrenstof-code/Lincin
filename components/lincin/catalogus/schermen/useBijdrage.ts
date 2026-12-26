@@ -141,6 +141,7 @@ export function useBijdrage(id: string, { naVerwijderen }: { naVerwijderen?: () 
     try {
       await deletePost(p);
       invalidatePostCaches(qc);
+      toast.show("Bijdrage verwijderd.");
       if (naVerwijderen) naVerwijderen();
       else safeBack(router, "/feed");
     } catch (e) {

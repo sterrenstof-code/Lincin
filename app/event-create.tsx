@@ -22,6 +22,7 @@ import { safeBack } from "@/lib/nav";
 import { useUnsavedGuard } from "@/lib/unsaved";
 import { usePageTitle } from "@/lib/page-title";
 import { prepareImageForUpload } from "@/lib/image-prep";
+import { useToast } from "@/lib/toast";
 
 function plusHours(date: Date, hours: number): Date {
   return new Date(date.getTime() + hours * 3_600_000);
@@ -132,6 +133,7 @@ export default function EventCreateScreen() {
     }
   );
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   async function pickCover() {
     setError(null);
@@ -189,6 +191,7 @@ export default function EventCreateScreen() {
         // Terug naar de eventpagina waar je vandaan kwam: replace zette er
         // een tweede kopie bovenop, en "terug" toonde dan de oude versie.
         safeBack(router, `/event/${editId}`);
+        toast.show("Event bewaard.");
         return;
       }
       const created = await createEvent({
@@ -207,6 +210,7 @@ export default function EventCreateScreen() {
       });
       await qc.invalidateQueries({ queryKey: ["events", myUserId] });
       router.replace(`/event/${created.id}`);
+      toast.show("Event gemaakt.");
     } catch (e: any) {
       setError(e?.message ?? (editId ? "Kon het event niet bewaren." : "Kon event niet aanmaken."));
       // Mislukt: pas hier mag de knop weer aan, en de bewaking dus ook.

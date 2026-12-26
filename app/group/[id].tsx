@@ -10,6 +10,7 @@ import { Avatar } from "@/components/Avatar";
 import { Button, Field, IconBtn, ListRow, Note, Section, SubPage } from "@/components/lincin/SubPage";
 import { useAuth } from "@/lib/auth/provider";
 import { confirm } from "@/lib/confirm";
+import { useToast } from "@/lib/toast";
 import {
   getChatRow,
   leaveChat,
@@ -54,6 +55,8 @@ export default function GroupInfoScreen() {
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [localAvatarUrl, setLocalAvatarUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bevestiging na wat lukte; fouten blijven in de rode regel op het scherm.
+  const toast = useToast();
 
   const chat = useQuery({
     queryKey: ["chat-row", chatId],
@@ -98,6 +101,7 @@ export default function GroupInfoScreen() {
       const bytes = await uriToBytes(prepared.uri);
       const url = await uploadGroupAvatar(chatId, myUserId, bytes, prepared.mimeType ?? "image/jpeg");
       setLocalAvatarUrl(url);
+      toast.show("Groepsfoto bijgewerkt.");
       await qc.invalidateQueries({ queryKey: ["chat-row", chatId] });
       await qc.invalidateQueries({ queryKey: ["chats"] });
       // Stuur systeemmelding in de chat
@@ -120,6 +124,7 @@ export default function GroupInfoScreen() {
       await qc.invalidateQueries({ queryKey: ["chat-row", chatId] });
       await qc.invalidateQueries({ queryKey: ["chats", myUserId] });
       setEditingName(false);
+      toast.show("Naam bewaard.");
     } catch (e: any) {
       setError(e?.message ?? "Kon naam niet wijzigen.");
     } finally {
@@ -139,6 +144,7 @@ export default function GroupInfoScreen() {
     try {
       await removeChatMember(chatId, member.user_id);
       await qc.invalidateQueries({ queryKey: ["chat-members", chatId] });
+      toast.show(`${name} is uit de groep.`);
     } catch (e: any) {
       setError(e?.message ?? "Kon lid niet verwijderen.");
     }
@@ -155,6 +161,8 @@ export default function GroupInfoScreen() {
       await leaveChat(chatId, myUserId);
       await qc.invalidateQueries({ queryKey: ["chats", myUserId] });
       router.replace("/(app)/chats");
+      // Je staat daarna op de lijst, waar de groep gewoon weg is.
+      toast.show("Je hebt de groep verlaten.");
     } catch (e: any) {
       setError(e?.message ?? "Kon groep niet verlaten.");
     }

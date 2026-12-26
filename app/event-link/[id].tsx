@@ -8,6 +8,7 @@ import { safeBack } from "@/lib/nav";
 import { contributeToEvent, type EventWithMeta } from "@/lib/api/events";
 import { hueFor } from "@/lib/design/theme";
 import { usePageTitle } from "@/lib/page-title";
+import { useToast } from "@/lib/toast";
 
 /**
  * Een link toevoegen aan een event, in de vorm van het thema
@@ -30,6 +31,7 @@ export default function EventLinkComposeScreen() {
   const [caption, setCaption] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   const canSubmit = !submitting && link.trim().length > 0;
 
@@ -51,6 +53,7 @@ export default function EventLinkComposeScreen() {
       await qc.invalidateQueries({ queryKey: ["event-contributions", eventId] });
       await qc.invalidateQueries({ queryKey: ["event", eventId] });
       safeBack(router, `/event/${eventId}`);
+      toast.show("Link toegevoegd.");
     } catch (e: any) {
       setError(e?.message ?? "Kon link niet toevoegen.");
     } finally {

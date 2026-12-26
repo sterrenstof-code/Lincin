@@ -10,6 +10,7 @@ import { lincinType, mono } from "@/lib/design/type";
 import { useT } from "@/lib/i18n";
 import { MAX_PHOTOS } from "@/lib/lincin/compose";
 import { invalidatePostCaches } from "@/lib/post-cache";
+import { useToast } from "@/lib/toast";
 
 import { BORDER, Btn, Mono } from "./ui";
 import { prepareImagesForUpload } from "@/lib/image-prep";
@@ -27,6 +28,7 @@ import { prepareImagesForUpload } from "@/lib/image-prep";
 export function EditPost({ post, onDone }: { post: PostWithAuthor; onDone: () => void }) {
   const t = useT();
   const qc = useQueryClient();
+  const toast = useToast();
   const [title, setTitle] = useState(post.source_title ?? "");
   const [caption, setCaption] = useState(post.caption ?? "");
   const [body, setBody] = useState(post.body_text ?? "");
@@ -84,6 +86,8 @@ export function EditPost({ post, onDone }: { post: PostWithAuthor; onDone: () =>
       if (photosChanged) await updatePostPhotos(post, photos);
       await updatePost(post.id, showBody ? { source_title: title, caption, body_text: body } : { source_title: title, caption });
       await Promise.all([qc.invalidateQueries({ queryKey: ["post", post.id] }), invalidatePostCaches(qc)]);
+      // Het blad klapt dicht en de bijdrage ziet er bijna hetzelfde uit: zeg dat het gelukt is.
+      toast.show("Wijzigingen bewaard.");
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : t.failed);

@@ -253,7 +253,7 @@ export function DesktopCompose({ c }: { c: Compose }) {
               : { fontSize: 10, lineHeight: 13, letterSpacing: 1.4, textTransform: "uppercase", color: color("paper") },
           ]}
         >
-          {c.published ? t.published : shareLabel}
+          {c.published ? t.published : c.submitting ? c.busyLabel : shareLabel}
         </Text>
         {th === "modern" ? (
           <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: color("paper"), alignItems: "center", justifyContent: "center" }}>

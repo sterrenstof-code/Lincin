@@ -10,6 +10,7 @@ import { createSharedList } from "@/lib/api/shared-lists";
 import { listMyFriendships, type FriendshipWithProfile } from "@/lib/api/friends";
 import { color, friendColor, hueFor, useScheme, useThemeSpec, type Hue } from "@/lib/design/theme";
 import { safeBack } from "@/lib/nav";
+import { useToast } from "@/lib/toast";
 import { useUnsavedGuard } from "@/lib/unsaved";
 import { usePageTitle } from "@/lib/page-title";
 
@@ -30,6 +31,7 @@ export default function ListComposeScreen() {
   usePageTitle("Nieuwe lijst");
   const router = useRouter();
   const qc = useQueryClient();
+  const toast = useToast();
   const { session } = useAuth();
   const myUserId = session!.user.id;
 
@@ -67,6 +69,7 @@ export default function ListComposeScreen() {
       await createSharedList({ userId: myUserId, title: title.trim(), emoji, memberIds });
       await qc.invalidateQueries({ queryKey: ["unified-feed", myUserId] });
       await qc.invalidateQueries({ queryKey: ["shared-lists", myUserId] });
+      toast.show(memberIds.length ? "Lijst aangemaakt en gedeeld." : "Lijst aangemaakt.");
       safeBack(router, "/lists");
     } catch (e: any) {
       setError(e.message ?? "Er ging iets mis.");

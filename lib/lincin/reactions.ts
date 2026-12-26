@@ -13,6 +13,8 @@ import {
   toggleCommentReaction,
   type CommentReactionRow,
 } from "@/lib/api/comment-reactions";
+import { tick } from "@/lib/haptics";
+import { useToast } from "@/lib/toast";
 
 /**
  * De emoji onder een stel bijdragen: één vraag voor allemaal, en een tik
@@ -22,6 +24,7 @@ import {
  * overal hetzelfde telt en toggelt.
  */
 export function usePostReactions(postIds: string[], myUserId: string) {
+  const toast = useToast();
   const key = postIds.join(",");
   const q = useQuery({
     queryKey: ["post-reactions-batch", key],
@@ -46,6 +49,7 @@ export function usePostReactions(postIds: string[], myUserId: string) {
         ? current.filter((r) => !(r.user_id === myUserId && r.emoji === emoji))
         : [...current, { post_id: postId, user_id: myUserId, emoji }];
       setOverrides((o) => ({ ...o, [postId]: next }));
+      tick();
       try {
         await togglePostReaction({ postId, userId: myUserId, emoji });
       } catch {
@@ -54,9 +58,11 @@ export function usePostReactions(postIds: string[], myUserId: string) {
           delete c[postId];
           return c;
         });
+        // De emoji sprong al aan; zonder woord leek het terugspringen toeval.
+        toast.error("Je reactie is niet bewaard.", { action: { label: "Opnieuw", onPress: () => void toggle(postId, emoji) } });
       }
     },
-    [rows, myUserId],
+    [rows, myUserId, toast],
   );
 
   const grouped = useCallback(

@@ -141,12 +141,16 @@ export default function ListDetailScreen() {
       { affirmativeLabel: "Verwijder", destructive: true }
     );
     if (!ok) return;
-    try {
-      await deleteSharedList(id);
-      safeBack(router, "/lists");
-    } catch {
-      toast.error("Lijst niet verwijderd.");
-    }
+    const weg = async () => {
+      try {
+        await deleteSharedList(id);
+        toast.show("Lijst verwijderd.");
+        safeBack(router, "/lists");
+      } catch {
+        toast.error("Lijst niet verwijderd.", { action: { label: "Opnieuw", onPress: () => void weg() } });
+      }
+    };
+    await weg();
   }
 
   async function onDelete(itemId: string) {

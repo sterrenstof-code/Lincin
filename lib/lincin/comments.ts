@@ -15,6 +15,7 @@ import { clearMyCommentReactions, listReactionsForComments, toggleCommentReactio
 import { getProfiles, type Profile } from "@/lib/api/profiles";
 import { uniqueTopic } from "@/lib/supabase/channel";
 import { supabase } from "@/lib/supabase/client";
+import { useToast } from "@/lib/toast";
 
 import { LIKE, tick } from "./likes";
 
@@ -74,6 +75,7 @@ export function useComments({
   ownerId?: string | null;
 }) {
   const qc = useQueryClient();
+  const toast = useToast();
   const listKey = ["entity-comments", entityType, entityId];
   const comments = useQuery({
     queryKey: listKey,
@@ -149,9 +151,10 @@ export function useComments({
         else await toggleCommentReaction({ commentId, userId: myUserId, emoji: LIKE, on: false });
       } catch {
         setLikeOverride((o) => ({ ...o, [commentId]: current }));
+        toast.error("Je reactie is niet bewaard.", { action: { label: "Opnieuw", onPress: () => void toggleLike(commentId) } });
       }
     },
-    [likeRows, myUserId],
+    [likeRows, myUserId, toast],
   );
 
   /**
@@ -172,9 +175,10 @@ export function useComments({
         if (!had) await toggleCommentReaction({ commentId, userId: myUserId, emoji, on: false });
       } catch {
         setLikeOverride((o) => ({ ...o, [commentId]: current }));
+        toast.error("Je reactie is niet bewaard.", { action: { label: "Opnieuw", onPress: () => void pickReaction(commentId, emoji) } });
       }
     },
-    [likeRows, myUserId],
+    [likeRows, myUserId, toast],
   );
 
   // ---- live ----
@@ -327,9 +331,11 @@ export function useComments({
           n.delete(id);
           return n;
         });
+        // Hij kwam terug; zonder woord leek dat op een tik die niet aankwam.
+        toast.error("Verbergen lukte niet.", { action: { label: "Opnieuw", onPress: () => void hide(id) } });
       }
     },
-    [myUserId, qc, setGone],
+    [myUserId, qc, setGone, toast],
   );
 
   const report = useCallback(

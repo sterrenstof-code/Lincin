@@ -6,6 +6,7 @@ import { color, line, useThemeSpec } from "@/lib/design/theme";
 import { lincinType, sans, serif } from "@/lib/design/type";
 import { emojiVoorstellen, replaceEmoticons, zetEmoji } from "@/lib/emoji";
 import { useT } from "@/lib/i18n";
+import { useToast } from "@/lib/toast";
 
 import { EmojiPicker } from "./EmojiPicker";
 import { MentionSuggestions, useMentionSuggest } from "./MentionSuggest";
@@ -419,26 +420,37 @@ export function ReactBox({
   active?: Set<string>;
 }) {
   const t = useT();
+  const toast = useToast();
   const [tab, setTab] = useState<"emoji" | "gif">("emoji");
+  // Verkleinen duurt bij een grote foto even; zonder deze stand tikte je nog eens.
+  const [preparing, setPreparing] = useState(false);
   // "Meer": de volledige kiezer onder de twaalf vaste.
   const [more, setMore] = useState(false);
   const ink = color("ink");
 
   async function pick() {
-    if (!onImage) return;
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 1,
-      allowsEditing: false,
-      selectionLimit: 1,
-    });
-    const asset = result.canceled ? null : result.assets?.[0] ?? null;
-    if (!asset?.uri) return;
-    // `quality: 1` blijft: lager laat iOS een GIF omzetten naar een stilstaande
-    // JPEG. Een gewone foto verkleinen we hier zelf; een GIF laat
-    // prepareImageForUpload met rust.
-    const prepared = await prepareImageForUpload(asset.uri, { mimeType: asset.mimeType, width: asset.width, height: asset.height });
-    onImage(prepared.uri);
+    if (!onImage || preparing) return;
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 1,
+        allowsEditing: false,
+        selectionLimit: 1,
+      });
+      const asset = result.canceled ? null : result.assets?.[0] ?? null;
+      if (!asset?.uri) return;
+      setPreparing(true);
+      // `quality: 1` blijft: lager laat iOS een GIF omzetten naar een stilstaande
+      // JPEG. Een gewone foto verkleinen we hier zelf; een GIF laat
+      // prepareImageForUpload met rust.
+      const prepared = await prepareImageForUpload(asset.uri, { mimeType: asset.mimeType, width: asset.width, height: asset.height });
+      onImage(prepared.uri);
+    } catch {
+      // Een foto die niet uit iCloud komt: vroeger een tik waarna niets gebeurde.
+      toast.error("Dat beeld kon niet geladen worden.", { action: { label: "Opnieuw", onPress: () => void pick() } });
+    } finally {
+      setPreparing(false);
+    }
   }
 
   return (
@@ -504,7 +516,7 @@ export function ReactBox({
             <Mono variant="tiny" tone="dim" style={{ textTransform: "none" }}>
               {t.searchGif}
             </Mono>
-            <Btn label="Kies een gif of beeld" fill height={36} onPress={pick} disabled={!onImage} />
+            <Btn label={preparing ? "Bezig…" : "Kies een gif of beeld"} fill height={36} onPress={pick} disabled={!onImage || preparing} />
           </ScrollView>
         )}
       </View>

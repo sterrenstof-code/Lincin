@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Platform } from "react-native";
 
 import { getProfiles, type Profile } from "@/lib/api/profiles";
+import { tick } from "@/lib/haptics";
+import { useToast } from "@/lib/toast";
 import { uniqueTopic } from "@/lib/supabase/channel";
 import { supabase } from "@/lib/supabase/client";
 
@@ -40,13 +40,11 @@ export type Reactor = {
   me: boolean;
 };
 
-export function tick() {
-  if (Platform.OS === "web") return;
-  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-}
+export { tick };
 
 export function usePostLikes(postId: string | undefined, myUserId: string) {
   const qc = useQueryClient();
+  const toast = useToast();
   const key = ["post-likes", postId];
   const q = useQuery({
     queryKey: key,
@@ -121,10 +119,15 @@ export function usePostLikes(postId: string | undefined, myUserId: string) {
         ? await supabase.from("post_reactions").insert({ post_id: postId, user_id: myUserId, emoji })
         : await supabase.from("post_reactions").delete().eq("post_id", postId).eq("user_id", myUserId).eq("emoji", emoji);
       // Bestond hij al (dubbel getikt op twee toestellen), dan is dat goed.
-      if (res.error && !(on && res.error.code === "23505")) setOverride(before);
-      else qc.invalidateQueries({ queryKey: ["post-likes", postId] });
+      if (res.error && !(on && res.error.code === "23505")) {
+        // Het hart sprong al aan: zeg dat het terug uitging, anders lijkt het toeval.
+        setOverride(before);
+        toast.error(on ? "Je reactie is niet bewaard." : "Je reactie is niet weggehaald.", {
+          action: { label: "Opnieuw", onPress: () => void write(emoji, on) },
+        });
+      } else qc.invalidateQueries({ queryKey: ["post-likes", postId] });
     },
-    [rows, postId, myUserId, qc],
+    [rows, postId, myUserId, qc, toast],
   );
 
   /** Het hart, of een emoji uit de lade: aan als hij uit stond, en andersom. */
@@ -142,17 +145,25 @@ export function usePostLikes(postId: string | undefined, myUserId: string) {
       const zonderMij = rows.filter((r) => r.user_id !== myUserId);
       setOverride(had ? zonderMij : [...zonderMij, { post_id: postId, user_id: myUserId, emoji, created_at: new Date().toISOString() }]);
       tick();
+      const mislukt = () =>
+        toast.error("Je reactie is niet bewaard.", { action: { label: "Opnieuw", onPress: () => void pick(emoji) } });
       if (mine.size) {
         const weg = await supabase.from("post_reactions").delete().eq("post_id", postId).eq("user_id", myUserId);
-        if (weg.error) return setOverride(before);
+        if (weg.error) {
+          setOverride(before);
+          return mislukt();
+        }
       }
       if (!had) {
         const bij = await supabase.from("post_reactions").insert({ post_id: postId, user_id: myUserId, emoji });
-        if (bij.error && bij.error.code !== "23505") setOverride(null);
+        if (bij.error && bij.error.code !== "23505") {
+          setOverride(null);
+          mislukt();
+        }
       }
       qc.invalidateQueries({ queryKey: ["post-likes", postId] });
     },
-    [rows, mine, postId, myUserId, qc],
+    [rows, mine, postId, myUserId, qc, toast],
   );
   /** Dubbeltik op de foto: altijd een like, nooit een unlike. */
   const like = useCallback(() => {

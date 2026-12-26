@@ -286,6 +286,8 @@ export async function createFind(args: {
   swatchHex?: string | null;
   /** Voor één groepsgesprek (0074); weglaten = al je lincs. Je moet er lid van zijn. */
   audienceChatId?: string | null;
+  /** Na elke geüploade foto: hoeveel er al staan, van hoeveel. Voor "foto 2 van 4". */
+  onProgress?: (done: number, total: number) => void;
 }): Promise<PostRow> {
   const caption = args.caption?.trim() || null;
   const linkUrl = args.linkUrl?.trim() || null;
@@ -316,6 +318,7 @@ export async function createFind(args: {
   const uploadedPaths: string[] = [];
 
   for (let i = 0; i < uris.length; i++) {
+    args.onProgress?.(i, uris.length);
     const uri = uris[i];
     const bytes = await uriToBytes(uri);
     // Wat de bytes zijn, niet wat de URI zegt (zie `sniffImageType`).

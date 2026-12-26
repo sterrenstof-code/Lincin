@@ -30,6 +30,7 @@ import { copyToClipboard } from "@/lib/share";
 import { color, friendColor, ON_DARK, ON_LIGHT, RASTER, useScheme, useThemeSpec, type Hue } from "@/lib/design/theme";
 import { mono, serif } from "@/lib/design/type";
 import { usePageTitle } from "@/lib/page-title";
+import { useToast } from "@/lib/toast";
 
 const EXPIRY_SECS = 600;
 /** Dezelfde kleur als de kop van `PageTitle` (die valt terug op oranje). */
@@ -44,6 +45,7 @@ function DeviceLinkScreenBody() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+  const toast = useToast();
   const [secondsLeft, setSecondsLeft] = useState(EXPIRY_SECS);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -105,6 +107,8 @@ function DeviceLinkScreenBody() {
     if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    } else {
+      toast.error("Kopiëren lukte niet.", { action: { label: "Opnieuw", onPress: onCopy } });
     }
   }
 

@@ -26,6 +26,7 @@ import { color, hueFor, useThemeSpec, type LincinTheme } from "@/lib/design/them
 import { sans, serif } from "@/lib/design/type";
 import { humanizeError } from "@/lib/errors";
 import { safeBack } from "@/lib/nav";
+import { useToast } from "@/lib/toast";
 import { usePageTitle } from "@/lib/page-title";
 import { prepareImageForUpload } from "@/lib/image-prep";
 
@@ -43,6 +44,7 @@ export default function ProfileEditScreen() {
   usePageTitle("Profiel bewerken");
   const router = useRouter();
   const qc = useQueryClient();
+  const toast = useToast();
   const { session, setPassword } = useAuth();
   const myUserId = session!.user.id;
   const th = useThemeSpec().id;
@@ -119,12 +121,18 @@ export default function ProfileEditScreen() {
   }, [myUserId]);
 
   async function onPickAvatar() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.85,
-    });
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+    } catch {
+      toast.error("Die foto kon niet geladen worden.", { action: { label: "Opnieuw", onPress: () => void onPickAvatar() } });
+      return;
+    }
     if (result.canceled) return;
     const asset = result.assets[0];
     const mime = asset.mimeType ?? "image/jpeg";
@@ -156,6 +164,8 @@ export default function ProfileEditScreen() {
         ...(newAvatarUrl !== undefined && { avatar_url: newAvatarUrl }),
       });
       await qc.invalidateQueries({ queryKey: ["profile", myUserId] });
+      // Je gaat terug naar je profiel; daar staat niet dát het bewaard is.
+      toast.show(newAvatarUrl !== undefined ? "Profiel en foto bewaard." : "Profiel bewaard.");
       safeBack(router, "/(app)/profile");
     } catch (e: any) {
       setError(e?.message ?? "Kon profiel niet opslaan.");
@@ -345,7 +355,7 @@ export default function ProfileEditScreen() {
           {error ? <Note tone="red">{error}</Note> : null}
 
           <Button
-            label={saving ? "Bezig…" : "Bewaren"}
+            label={saving ? (pendingAvatar ? "Foto uploaden…" : "Bezig…") : "Bewaren"}
             tone="primary"
             icon="checkmark"
             busy={saving}
@@ -428,6 +438,7 @@ export default function ProfileEditScreen() {
 function BlockedUsers() {
   const th = useThemeSpec().id;
   const qc = useQueryClient();
+  const toast = useToast();
   const blocked = useQuery({ queryKey: ["blocked-users"], queryFn: listBlockedUsers });
   const [busy, setBusy] = useState<string | null>(null);
   if (!blocked.data?.length) return null;
@@ -437,6 +448,8 @@ function BlockedUsers() {
     try {
       await unblockUser(id);
       await qc.invalidateQueries();
+    } catch {
+      toast.error("Opheffen lukte niet.", { action: { label: "Opnieuw", onPress: () => void onUnblock(id) } });
     } finally {
       setBusy(null);
     }

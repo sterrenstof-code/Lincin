@@ -11,6 +11,8 @@ import { sendMessage } from "@/lib/api/messages";
 import { listMyFriendships, type FriendshipWithProfile } from "@/lib/api/friends";
 import { color, friendColor, hueFor, useScheme, useThemeSpec, type Hue } from "@/lib/design/theme";
 import { safeBack } from "@/lib/nav";
+import { useToast } from "@/lib/toast";
+import { tick } from "@/lib/haptics";
 import { NL } from "@/lib/locale";
 import { usePageTitle } from "@/lib/page-title";
 
@@ -72,6 +74,7 @@ export default function CallPlanComposeScreen() {
   usePageTitle("Videocall plannen");
   const router = useRouter();
   const qc = useQueryClient();
+  const toast = useToast();
   const { session } = useAuth();
   const myUserId = session!.user.id;
   const { chatId } = useLocalSearchParams<{ chatId?: string }>();
@@ -131,6 +134,9 @@ export default function CallPlanComposeScreen() {
       } else {
         await qc.invalidateQueries({ queryKey: ["unified-feed", myUserId] });
       }
+      // In de chat zie je hem meteen staan; in de feed niet dat hij nieuw is.
+      if (chatId) tick();
+      else toast.show(invitedIds.length ? "Videocall gepland, uitnodigingen verstuurd." : "Videocall gepland en gedeeld met je lincs.");
       safeBack(router, chatId ? `/chat/${chatId}` : "/(app)/feed");
     } catch (e: any) {
       setError(e.message ?? "Er ging iets mis.");

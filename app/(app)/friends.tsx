@@ -57,6 +57,7 @@ export default function FriendsScreen() {
     onSendRequest,
     onAccept,
     onDelete,
+    isBusy,
   } = useFriendsModel();
   // Catalogus toont eerst de lincs als raster; "+" opent dit scherm om er een toe te voegen.
   const catalogus = useThemeSpec().layout === "catalogus";
@@ -246,7 +247,8 @@ export default function FriendsScreen() {
                       key={p.id}
                       profile={p}
                       onRowPress={() => router.push(`/user/${p.username}`)}
-                      onAction={() => onSendRequest(p.id)}
+                      onAction={() => void onSendRequest(p.id)}
+                      busy={isBusy(p.id)}
                       actionLabel="Linc"
                       actionIcon="person-add-outline"
                       isLast={i === searchResults.length - 1}
@@ -265,9 +267,10 @@ export default function FriendsScreen() {
                     key={f.id}
                     friendship={f}
                     isLast={i === pendingIncoming.length - 1}
+                    busy={isBusy(f.id)}
                     onRowPress={() => router.push(`/user/${f.other.username}`)}
                     actions={[
-                      { label: "Link up", onPress: () => onAccept(f.id, f.requester_id), primary: true },
+                      { label: "Link up", onPress: () => onAccept(f.id, f.requester_id, f.other.display_name ?? f.other.username), primary: true },
                       {
                         label: "Weiger",
                         onPress: () =>
@@ -292,6 +295,7 @@ export default function FriendsScreen() {
                     key={f.id}
                     friendship={f}
                     isLast={i === pendingOutgoing.length - 1}
+                    busy={isBusy(f.id)}
                     onRowPress={() => router.push(`/user/${f.other.username}`)}
                     actions={[
                       {
@@ -329,6 +333,7 @@ export default function FriendsScreen() {
                     key={f.id}
                     friendship={f}
                     isLast={i === accepted.length - 1}
+                    busy={isBusy(f.id)}
                     onRowPress={() => router.push(`/user/${f.other.username}`)}
                     actions={[
                       {
@@ -467,6 +472,7 @@ function ProfileRow({
   actionLabel,
   actionIcon,
   isLast,
+  busy = false,
 }: {
   profile: Profile;
   onRowPress: () => void;
@@ -474,6 +480,8 @@ function ProfileRow({
   actionLabel: string;
   actionIcon?: keyof typeof Ionicons.glyphMap;
   isLast: boolean;
+  /** Het verzoek is onderweg: de knop zegt "Bezig…" en doet niets. */
+  busy?: boolean;
 }) {
   return (
     <View style={rowStyle(isLast)}>
@@ -501,7 +509,9 @@ function ProfileRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${actionLabel} met ${profile.display_name ?? profile.username}`}
+        accessibilityState={{ disabled: busy, busy }}
         onPress={onAction}
+        disabled={busy}
         hitSlop={6}
         style={({ pressed }) => ({
           flexDirection: "row",
@@ -512,11 +522,11 @@ function ProfileRow({
           backgroundColor: pressed ? feed.inkDim : feed.ink,
         })}
       >
-        {actionIcon && (
+        {actionIcon && !busy && (
           <Ionicons name={actionIcon} color={creamOnDark.DEFAULT} size={14} />
         )}
         <Text style={[feedType.label, { fontSize: 12, color: creamOnDark.DEFAULT }]}>
-          {actionLabel}
+          {busy ? "Bezig…" : actionLabel}
         </Text>
       </Pressable>
     </View>
@@ -528,11 +538,14 @@ function FriendshipRow({
   actions,
   onRowPress,
   isLast,
+  busy = false,
 }: {
   friendship: FriendshipWithProfile;
   actions: { label: string; onPress: () => void; primary?: boolean }[];
   onRowPress: () => void;
   isLast: boolean;
+  /** Er loopt iets voor deze rij: alle knoppen even dicht, geen dubbele tik. */
+  busy?: boolean;
 }) {
   return (
     <View style={rowStyle(isLast)}>
@@ -567,9 +580,12 @@ function FriendshipRow({
             accessibilityLabel={`${a.label} — ${
               friendship.other.display_name ?? friendship.other.username
             }`}
+            accessibilityState={{ disabled: busy, busy }}
             onPress={a.onPress}
+            disabled={busy}
             hitSlop={6}
             style={({ pressed }) => ({
+              opacity: busy ? 0.5 : 1,
               // 36 en een hitSlop erbij: de regel die dit systeem zichzelf
               // stelt is 44 (§7), en "Weiger"/"Verwijder" zijn de
               // gevaarlijkste knoppen op deze pagina.

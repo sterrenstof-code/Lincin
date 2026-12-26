@@ -158,6 +158,7 @@ export function PostScreen({ id: idProp, embedded = false }: { id?: string; embe
     try {
       await deletePost(p);
       invalidatePostCaches(qc);
+      toast.show("Bijdrage verwijderd.");
       safeBack(router, "/feed");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t.failed);

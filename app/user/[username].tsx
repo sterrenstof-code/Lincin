@@ -143,13 +143,16 @@ export function UserProfileScreen({ username: usernameProp, embedded = false }: 
   const catalogus = useThemeSpec().layout === "catalogus";
   const catalogusDesktop = useCatalogusDesktop();
 
-  async function run(fn: () => Promise<void>) {
+  /** `gelukt`: wat er in de strook komt als het lukte — één zin per handeling. */
+  async function run(fn: () => Promise<void>, gelukt: string) {
+    if (busy) return;
     setBusy(true);
     try {
       await fn();
       await qc.invalidateQueries({ queryKey: ["friendships", myUserId] });
+      toast.show(gelukt);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t.failed);
+      toast.error(e instanceof Error ? e.message : t.failed, { action: { label: "Opnieuw", onPress: () => void run(fn, gelukt) } });
     } finally {
       setBusy(false);
     }
@@ -180,14 +183,14 @@ export function UserProfileScreen({ username: usernameProp, embedded = false }: 
       case "self":
         return [{ label: t.you, onPress: () => router.push("/profile"), primary: true }];
       case "outgoing":
-        return [{ label: "Verzoek intrekken", onPress: () => run(() => deleteFriendship(relation.friendshipId)), busy: true }];
+        return [{ label: "Verzoek intrekken", onPress: () => run(() => deleteFriendship(relation.friendshipId), "Verzoek ingetrokken."), busy: true }];
       case "incoming":
         return [
-          { label: "Accepteer", onPress: () => run(() => acceptFriendRequest(relation.friendshipId, myUserId, relation.requesterId)), primary: true, busy: true },
-          { label: "Weiger", onPress: () => run(() => deleteFriendship(relation.friendshipId)), busy: true },
+          { label: "Accepteer", onPress: () => run(() => acceptFriendRequest(relation.friendshipId, myUserId, relation.requesterId), `Jij en ${name} zijn nu lincs.`), primary: true, busy: true },
+          { label: "Weiger", onPress: () => run(() => deleteFriendship(relation.friendshipId), "Verzoek geweigerd."), busy: true },
         ];
       case "stranger":
-        return [{ label: "Linc toevoegen", onPress: () => run(() => sendFriendRequest(myUserId, p!.id)), primary: true, busy: true }];
+        return [{ label: "Linc toevoegen", onPress: () => run(() => sendFriendRequest(myUserId, p!.id), "Linc-verzoek verstuurd."), primary: true, busy: true }];
       default:
         return [];
     }
@@ -217,7 +220,7 @@ export function UserProfileScreen({ username: usernameProp, embedded = false }: 
                   onPress: () => {
                     setMeerOpen(false);
                     void confirm(`${name} verwijderen als linc?`, "Jullie zien elkaars bijdragen dan niet meer.", { affirmativeLabel: "Verwijder", destructive: true }).then((ok) => {
-                      if (ok) void run(() => deleteFriendship(relation.friendshipId));
+                      if (ok) void run(() => deleteFriendship(relation.friendshipId), `Linc met ${name} verbroken.`);
                     });
                   },
                 },

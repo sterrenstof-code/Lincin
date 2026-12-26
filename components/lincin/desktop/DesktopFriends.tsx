@@ -121,7 +121,7 @@ export function DesktopFriends() {
             ) : (
               m.searchResults.map((p, i) => (
                 <Person key={p.id} profile={p} onOpen={() => openProfile(p)} last={i === m.searchResults.length - 1}>
-                  <MonoLink label="Linc +" active onPress={() => m.onSendRequest(p.id)} />
+                  <MonoLink label={m.isBusy(p.id) ? "Bezig…" : "Linc +"} active onPress={() => void m.onSendRequest(p.id)} />
                 </Person>
               ))
             )}
@@ -132,7 +132,7 @@ export function DesktopFriends() {
           <Wide title={`Linc-verzoeken · ${m.pendingIncoming.length}`}>
             {m.pendingIncoming.map((f, i) => (
               <Person key={f.id} profile={f.other} onOpen={() => openProfile(f.other)} last={i === m.pendingIncoming.length - 1}>
-                <MonoLink label="Link up" active onPress={() => m.onAccept(f.id, f.requester_id)} />
+                <MonoLink label={m.isBusy(f.id) ? "Bezig…" : "Link up"} active onPress={() => m.onAccept(f.id, f.requester_id, nameOf(f.other))} />
                 <MonoLink label="Weiger" on={false} active onPress={() => m.onDelete(f.id, "reject", nameOf(f.other))} />
               </Person>
             ))}

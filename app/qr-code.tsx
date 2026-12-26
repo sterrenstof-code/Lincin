@@ -9,6 +9,7 @@ import { VerticalLabel } from "@/components/lincin/ui";
 import { RequireSession } from "@/components/RequireSession";
 import { useAuth } from "@/lib/auth/provider";
 import { getProfile } from "@/lib/api/profiles";
+import { tick } from "@/lib/haptics";
 import { buildAddFriendUrl, copyToClipboard, shareText } from "@/lib/share";
 import { color, friendColor, hueFor, ON_DARK, ON_LIGHT, RASTER, useScheme, useThemeSpec, type Hue } from "@/lib/design/theme";
 import { serif } from "@/lib/design/type";
@@ -37,7 +38,7 @@ function QRCodeScreenBody() {
   const th = useThemeSpec().id;
   const { width } = useWindowDimensions();
 
-  const [copyHint, setCopyHint] = useState<string | null>(null);
+  const [copyHint, setCopyHint] = useState<{ text: string; ok: boolean } | null>(null);
 
   const profile = useQuery({
     queryKey: ["profile", myUserId],
@@ -49,8 +50,8 @@ function QRCodeScreenBody() {
   const heroName = displayName ?? username;
   const addUrl = username ? buildAddFriendUrl(username) : "";
 
-  function flashHint(text: string) {
-    setCopyHint(text);
+  function flashHint(text: string, ok = true) {
+    setCopyHint({ text, ok });
     setTimeout(() => setCopyHint(null), 1600);
   }
 
@@ -69,11 +70,10 @@ function QRCodeScreenBody() {
    */
   async function onCopyUrl() {
     if (!addUrl) return;
-    flashHint(
-      (await copyToClipboard(addUrl))
-        ? "Link gekopieerd"
-        : "Kopiëren lukte niet — de link staat hieronder."
-    );
+    if (await copyToClipboard(addUrl)) {
+      flashHint("Link gekopieerd");
+      tick();
+    } else flashHint("Kopiëren lukte niet — de link staat hieronder.", false);
   }
 
   async function onShare() {
@@ -83,7 +83,7 @@ function QRCodeScreenBody() {
       message: `Voeg me toe op Lincin: ${addUrl}`,
     });
     if (r === "copied") flashHint("Link gekopieerd");
-    else if (r === "failed") flashHint("Delen lukte niet — de link staat hieronder.");
+    else if (r === "failed") flashHint("Delen lukte niet — de link staat hieronder.", false);
   }
 
   // De code past altijd in de kolom: het blad, min de marges, het vlak,
@@ -139,7 +139,12 @@ function QRCodeScreenBody() {
         <Button label="Kopieer link" icon="link-outline" grow onPress={onCopyUrl} />
       </View>
 
-      {copyHint ? <Note tone="ink" center>✓ {copyHint}</Note> : null}
+      {/* Het vinkje alleen als het lukte: "✓ Kopiëren lukte niet" spreekt zichzelf tegen. */}
+      {copyHint ? (
+        <Note tone={copyHint.ok ? "ink" : "red"} center>
+          {copyHint.ok ? `✓ ${copyHint.text}` : copyHint.text}
+        </Note>
+      ) : null}
 
       {addUrl ? (
         <Text selectable style={[labelStyle(th, 9.5, color("ink", "inkDim")), { textTransform: "none", textAlign: "center" }]}>

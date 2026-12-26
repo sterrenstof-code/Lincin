@@ -1142,6 +1142,7 @@ export function ChatDetail({
     try {
       await deleteMessage(messageId);
       setMessages((prev) => prev ? prev.filter((m) => m.id !== messageId) : prev);
+      toast.show("Bericht verwijderd.");
     } catch {
       // De bubbel blijft staan; zonder dit was dat het enige signaal.
       toast.error("Het bericht kon niet verwijderd worden.", {
@@ -1172,6 +1173,8 @@ export function ChatDetail({
             : m
         ) : prev
       );
+      // De nieuwe tekst staat al in de bubbel; een tik zegt dat hij bewaard is.
+      if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     } catch {
       toast.error("De bewerking kon niet bewaard worden.", {
         action: {
@@ -1280,6 +1283,10 @@ export function ChatDetail({
         attachment,
       });
       setUploadProgress(100);
+      // Het bericht zelf komt via realtime in de draad; een tik zegt dat hij weg is.
+      if (!args.silent && Platform.OS !== "web") {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      }
       // Geen `setDraft("")`: het onderschrift komt uit het fotovenster
       // (`pendingCaption`), dus wat je in de balk aan het typen was blijft staan.
       return true;
@@ -1562,6 +1569,14 @@ export function ChatDetail({
     const mine = reactions.some(
       (r) => r.message_id === messageId && r.user_id === myUserId && r.emoji === emoji
     );
+    // Meteen tonen: de reactie wachtte op de server én een herlading, dus
+    // je tikte en zag een tel lang niets. Mislukt het, dan gaat hij terug.
+    const before = reactions;
+    setReactions((prev) =>
+      mine
+        ? prev.filter((r) => !(r.message_id === messageId && r.user_id === myUserId && r.emoji === emoji))
+        : [...prev, { message_id: messageId, user_id: myUserId, emoji, created_at: new Date().toISOString() }]
+    );
     try {
       if (mine) await removeReaction({ messageId, userId: myUserId, emoji });
       else await addReaction({ messageId, userId: myUserId, emoji });
@@ -1569,7 +1584,10 @@ export function ChatDetail({
       const rxs = await listReactionsForMessages((messages ?? []).map((m) => m.id));
       setReactions(rxs);
     } catch {
-      toast.error("De reactie kon niet bewaard worden.");
+      setReactions(before);
+      toast.error("De reactie kon niet bewaard worden.", {
+        action: { label: "Opnieuw", onPress: () => onToggleReaction(messageId, emoji) },
+      });
     }
   }
 
@@ -1718,6 +1736,8 @@ export function ChatDetail({
     copy: (text) => {
       Clipboard.setString(text);
       setSelectedMsgId(null);
+      // Het klembord zie je niet; zonder dit wist je niet of het lukte.
+      toast.show("Gekopieerd.");
     },
     edit: (messageId, text) => {
       setEditingMessage({ id: messageId, text });
@@ -2950,8 +2970,13 @@ export function ChatDetail({
               />
             )}
 
-            {/* Upload voortgang */}
-            {uploadProgress !== null && (
+            {/* Upload voortgang. Bij een reeks telt de balk de foto's, niet
+                de stappen van één foto: anders liep hij vijftig keer vol. */}
+            {batchProgress ? (
+              <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: 3, backgroundColor: "rgba(255,255,255,0.2)" }}>
+                <View style={{ height: 3, width: `${Math.round((batchProgress.done / Math.max(1, batchProgress.total)) * 100)}%`, backgroundColor: flame }} />
+              </View>
+            ) : uploadProgress !== null && (
               <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: 3, backgroundColor: "rgba(255,255,255,0.2)" }}>
                 <View style={{ height: 3, width: `${uploadProgress}%`, backgroundColor: flame }} />
               </View>
@@ -2986,9 +3011,16 @@ export function ChatDetail({
                 je kon typen. */}
             <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
               <View style={{ backgroundColor: "#141210", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, gap: 8 }}>
-              <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: "600", letterSpacing: 1.2, textTransform: "uppercase" }}>
-                Schrijf er iets bij <Text style={{ fontWeight: "400", textTransform: "none", letterSpacing: 0 }}>(mag ook leeg)</Text>
-              </Text>
+              {/* Tijdens een reeks zegt het kopje waar je staat: "3 van 50". */}
+              {batchProgress ? (
+                <Text accessibilityLiveRegion="polite" style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: "600", letterSpacing: 1.2, textTransform: "uppercase" }}>
+                  Versturen… {batchProgress.done} van {batchProgress.total}
+                </Text>
+              ) : (
+                <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: "600", letterSpacing: 1.2, textTransform: "uppercase" }}>
+                  Schrijf er iets bij <Text style={{ fontWeight: "400", textTransform: "none", letterSpacing: 0 }}>(mag ook leeg)</Text>
+                </Text>
+              )}
               <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
                 <TextInput
                   value={pendingCaption}
@@ -3048,6 +3080,9 @@ export function ChatDetail({
                         setPendingImages(null);
                         setPendingCaption("");
                         setSelectedPendingIdx(0);
+                        // Het venster gaat dicht en het album komt pas via
+                        // realtime: de eindstand van "3 van 50" staat hier.
+                        toast.show(`${plural(images.length, "foto", "foto's")} verstuurd.`);
                       }
                       return;
                     }
@@ -3069,6 +3104,7 @@ export function ChatDetail({
                       setPendingImages(null);
                       setPendingCaption("");
                       setSelectedPendingIdx(0);
+                      if (batch) toast.show(`${plural(images.length, "bestand", "bestanden")} verstuurd.`);
                       return;
                     }
                     setPendingImages(failed);
@@ -4944,6 +4980,8 @@ function ChatCallPlanCard({
     setSaving(slotId);
     try {
       await voteCallPlanSlot({ slotId, userId: myUserId, available: !currentlyYes });
+      // Het vakje vult zich na de herlading; de tik zegt al dat het telt.
+      if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
       refetch();
     } catch {
       // Was stil: het vakje knipperde en bleef zoals het was.
@@ -5156,6 +5194,7 @@ function ChatPollCard({
         createNotification({ userId: poll!.user_id, actorId: myUserId, type: "vote_on_poll", pollId: poll!.id });
       }
       if (r === "closed") toast.error("Deze poll is gesloten.");
+      else if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
       refetch();
     } catch {
       // Was stil: je tikte, er gebeurde niets, en je wist niet of het telde.

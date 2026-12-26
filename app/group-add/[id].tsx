@@ -18,6 +18,8 @@ import { shareMyMessagesWithMembers } from "@/lib/api/rekey";
 import { color, friendColor, hueFor, useScheme, useThemeSpec } from "@/lib/design/theme";
 import { sans, serif } from "@/lib/design/type";
 import { usePageTitle } from "@/lib/page-title";
+import { plural } from "@/lib/plural";
+import { useToast } from "@/lib/toast";
 
 /**
  * Leden toevoegen, in de vorm van het thema (components/lincin/SubPage) —
@@ -41,6 +43,7 @@ export default function GroupAddMembersScreen() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   const chat = useQuery({
     queryKey: ["chat-row", chatId],
@@ -94,6 +97,8 @@ export default function GroupAddMembersScreen() {
       shareMyMessagesWithMembers(myUserId, chatId);
 
       router.back();
+      // Terug op de groep: zeg hoeveel er bij kwamen.
+      toast.show(selected.size === 1 ? "Lid toegevoegd." : `${plural(selected.size, "lid", "leden")} toegevoegd.`);
     } catch (e: any) {
       setError(e?.message ?? "Kon leden niet toevoegen.");
     } finally {

@@ -12,6 +12,7 @@ import { color, friendColor, hueFor, ON_DARK, ON_LIGHT, RASTER, useScheme, useTh
 import { mono, serif } from "@/lib/design/type";
 import { NL } from "@/lib/locale";
 import { usePageTitle } from "@/lib/page-title";
+import { useToast } from "@/lib/toast";
 
 const QR_SIZE = 260;
 
@@ -37,6 +38,7 @@ export default function EventQrScreen() {
   });
 
   const [copyHint, setCopyHint] = useState<string | null>(null);
+  const toast = useToast();
 
   function flashHint(text: string) {
     setCopyHint(text);
@@ -51,12 +53,15 @@ export default function EventQrScreen() {
       message: `Je bent uitgenodigd voor "${event.data.name}": ${url}`,
     });
     if (r === "copied") flashHint("Link gekopieerd");
+    // Delen én kopiëren mislukten: zonder dit gebeurde er niets.
+    else if (r === "failed") toast.error("Delen lukte niet.", { action: { label: "Opnieuw", onPress: onShare } });
   }
 
   async function onCopy() {
     if (!event.data) return;
     const url = buildEventJoinUrl(event.data.join_code);
     if (await copyToClipboard(url)) flashHint("Link gekopieerd");
+    else toast.error("Kopiëren lukte niet.", { action: { label: "Opnieuw", onPress: onCopy } });
   }
 
   const th = useThemeSpec().id;

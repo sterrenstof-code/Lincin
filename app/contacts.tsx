@@ -92,7 +92,9 @@ export default function ContactsScreen() {
       await qc.invalidateQueries({ queryKey: ["pending-invites"] });
       setInvited((s) => new Set(s).add(c.key));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "De uitnodiging kon niet verstuurd worden.");
+      toast.error(e instanceof Error ? e.message : "De uitnodiging kon niet verstuurd worden.", {
+        action: { label: "Opnieuw", onPress: () => void invite(c) },
+      });
     } finally {
       setInviting(null);
     }
@@ -100,7 +102,13 @@ export default function ContactsScreen() {
 
   async function request(id: string) {
     setRequested((s) => new Set(s).add(id));
-    await onSendRequest(id);
+    // Mislukt: "Verstuurd" weer weg, anders staat er iets dat niet waar is.
+    if (!(await onSendRequest(id)))
+      setRequested((s) => {
+        const n = new Set(s);
+        n.delete(id);
+        return n;
+      });
   }
 
   const q = filter.trim().toLowerCase();

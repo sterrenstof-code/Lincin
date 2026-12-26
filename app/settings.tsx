@@ -14,6 +14,7 @@ import { confirm } from "@/lib/confirm";
 import { OMSLAG, THEMES, color, setPreference, themeSpec, usePreference, type LincinTheme, type ThemePreference } from "@/lib/design/theme";
 import { setLang, useLang, useT, type Lang } from "@/lib/i18n";
 import { setAppLock, useAppLock } from "@/lib/app-lock";
+import { tick } from "@/lib/haptics";
 import { pushOn, setPref, setPushPref, usePrefs, type PushKind, type TogglePref } from "@/lib/lincin/prefs";
 import { ensurePushPermission } from "@/lib/push";
 import { useIsDesktop } from "@/lib/lincin/desktop";
@@ -79,7 +80,7 @@ function SettingsMobile() {
   // ingesteld is (lib/app-lock.ts; op web nooit).
   const lock = useAppLock();
   const lockLabel = lock.biometry ? `${t.lockWith} ${lock.biometry.label}` : "";
-  const flipLock = () => void setAppLock(!lock.enabled);
+  const flipLock = () => void setAppLock(!lock.enabled).then((ok) => ok && tick());
   const lincsSub = `${lincs} ${t.friends}${pendingIn ? ` · ${pendingIn} ${t.waitsForYou}` : ""}`;
   const lists = useQuery({
     queryKey: ["shared-lists", myUserId],
@@ -99,12 +100,16 @@ function SettingsMobile() {
     if (ok) signOut();
   }
 
+  // Een schakelaar springt meteen om en wordt op de achtergrond bewaard;
+  // de tik zegt dat hij het hoorde, een melding erbij zou te veel zijn.
   const toggle = (name: TogglePref) => () => {
+    tick();
     setPref(myUserId, name, !prefs[name]);
     if (name === "pushNew" && !prefs[name]) void ensurePushPermission(myUserId).catch(() => {});
   };
   const flipPush = (kind: PushKind) => () => {
     const on = !pushOn(prefs, kind);
+    tick();
     setPushPref(myUserId, kind, on);
     if (on) void ensurePushPermission(myUserId).catch(() => {});
   };

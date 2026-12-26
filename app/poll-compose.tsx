@@ -8,6 +8,8 @@ import { createPoll } from "@/lib/api/polls";
 import { sendMessage } from "@/lib/api/messages";
 import { friendColor, hueFor, useScheme, useThemeSpec, type Hue } from "@/lib/design/theme";
 import { safeBack } from "@/lib/nav";
+import { useToast } from "@/lib/toast";
+import { tick } from "@/lib/haptics";
 import { useUnsavedGuard } from "@/lib/unsaved";
 import { usePageTitle } from "@/lib/page-title";
 
@@ -22,6 +24,7 @@ import { usePageTitle } from "@/lib/page-title";
 export default function PollComposeScreen() {
   const router = useRouter();
   const qc = useQueryClient();
+  const toast = useToast();
   const { session } = useAuth();
   const myUserId = session!.user.id;
   const { chatId } = useLocalSearchParams<{ chatId?: string }>();
@@ -91,6 +94,9 @@ export default function PollComposeScreen() {
         await qc.invalidateQueries({ queryKey: ["unified-feed", myUserId] });
       }
 
+      // In de chat zie je hem meteen staan; in de feed niet dat hij nieuw is.
+      if (chatId) tick();
+      else toast.show("Poll gedeeld met je lincs.");
       safeBack(router, chatId ? `/chat/${chatId}` : "/(app)/feed");
     } catch (e: any) {
       setError(e.message ?? "Er ging iets mis.");

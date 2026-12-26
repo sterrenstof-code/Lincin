@@ -27,6 +27,7 @@ import { color, ON_DARK, ON_LIGHT, RASTER, useThemeSpec } from "@/lib/design/the
 import { mono } from "@/lib/design/type";
 import { safeBack } from "@/lib/nav";
 import { usePageTitle } from "@/lib/page-title";
+import { useToast } from "@/lib/toast";
 
 function DeviceReceiveScreenBody() {
   const { session } = useAuth();
@@ -37,6 +38,7 @@ function DeviceReceiveScreenBody() {
   const [scanned, setScanned] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const [manualInput, setManualInput] = useState("");
   const [showManual, setShowManual] = useState(
     // Desktop web heeft zelden een bruikbare camera — start direct met handmatig
@@ -68,6 +70,8 @@ function DeviceReceiveScreenBody() {
       // Na overdracht: navigeer direct naar feed.
       // Bootstrap is non-blocking — de nieuwe private key is nu in SecureStore.
       router.replace("/(app)/feed" as any);
+      // Op de feed is niets te zien van de koppeling; zeg dat hij gelukt is.
+      toast.show("Dit toestel is gekoppeld.");
     } catch (e: any) {
       setError(e?.message ?? "Overdracht mislukt.");
       setScanned(false);

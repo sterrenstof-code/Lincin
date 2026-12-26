@@ -288,11 +288,14 @@ function Item({
             onPress: async () => {
               const ok = await confirm(t.deleteCQ, c.parent_id ? "" : t.deleteCSub, { affirmativeLabel: t.deleteC, destructive: true });
               if (!ok) return;
-              try {
-                await m.remove(c.id);
-              } catch (e) {
-                toast.error(e instanceof Error ? e.message : t.failed);
-              }
+              const weg = async () => {
+                try {
+                  await m.remove(c.id);
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : t.failed, { action: { label: "Opnieuw", onPress: () => void weg() } });
+                }
+              };
+              await weg();
             },
           },
         ]

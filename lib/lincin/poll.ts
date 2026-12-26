@@ -11,6 +11,7 @@ import {
 } from "@/lib/api/polls";
 import { uniqueTopic } from "@/lib/supabase/channel";
 import { supabase } from "@/lib/supabase/client";
+import { useToast } from "@/lib/toast";
 
 import { tick } from "./likes";
 
@@ -28,6 +29,7 @@ import { tick } from "./likes";
  */
 export function usePoll(pollId: string | undefined, myUserId: string) {
   const qc = useQueryClient();
+  const toast = useToast();
   const key = ["poll", pollId];
   const q = useQuery({
     queryKey: key,
@@ -88,7 +90,10 @@ export function usePoll(pollId: string | undefined, myUserId: string) {
       tick();
       try {
         const res = await votePollOption(optionId);
-        if (res === "closed") setMineOverride(before);
+        if (res === "closed") {
+          setMineOverride(before);
+          toast.show("Deze poll is al gesloten.");
+        }
         // De maker hoort het — behalve bij een anonieme poll: dan zou de
         // melding verklappen wie stemde.
         if (res === "voted" && !poll.anonymous && poll.user_id !== myUserId) {
@@ -97,10 +102,12 @@ export function usePoll(pollId: string | undefined, myUserId: string) {
         qc.invalidateQueries({ queryKey: ["poll", poll.id] });
         qc.invalidateQueries({ queryKey: ["unified-feed"] });
       } catch {
+        // Het vinkje stond al; zeg dat het terug weg is.
         setMineOverride(before);
+        toast.error("Je stem is niet bewaard.", { action: { label: "Opnieuw", onPress: () => void vote(optionId) } });
       }
     },
-    [poll, closed, mine, myUserId, qc],
+    [poll, closed, mine, myUserId, qc, toast],
   );
 
   const propose = useCallback(

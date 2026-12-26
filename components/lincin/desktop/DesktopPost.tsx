@@ -156,6 +156,7 @@ export function DesktopPost({ id }: { id: string }) {
     try {
       await deletePost(p);
       invalidatePostCaches(qc);
+      toast.show("Bijdrage verwijderd.");
       router.replace("/feed");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t.failed);

@@ -19,9 +19,11 @@ import { color, friendColor, HUES, hueFor, useScheme, useThemeSpec, type Hue } f
 import { lincinType } from "@/lib/design/type";
 import { useT } from "@/lib/i18n";
 import { humanizeError } from "@/lib/errors";
+import { done as doneHaptic } from "@/lib/haptics";
 import { safeBack } from "@/lib/nav";
 import { usePageTitle } from "@/lib/page-title";
 import { invalidatePostCaches } from "@/lib/post-cache";
+import { useToast } from "@/lib/toast";
 import { useUnsavedGuard } from "@/lib/unsaved";
 import { DesktopCompose } from "@/components/lincin/desktop/DesktopCompose";
 import { PhotoSlots } from "@/components/lincin/compose/PhotoSlots";
@@ -65,6 +67,7 @@ export function useCompose() {
   const router = useRouter();
   const qc = useQueryClient();
   const t = useT();
+  const toast = useToast();
   const scheme = useScheme();
   const { session } = useAuth();
   const myUserId = session!.user.id;
@@ -99,6 +102,8 @@ export function useCompose() {
   const [submitting, setSubmitting] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [published, setPublished] = useState(false);
+  /** Bij meer foto's: hoeveel er al geüpload zijn — zes op 4G duurt even. */
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [kept, setKept] = useState(false);
   const fc = friendColor(hue, scheme);
@@ -253,8 +258,15 @@ export function useCompose() {
 
   async function keep() {
     const d: Draft = { kind, title, caption, body, url, hue, huePicked };
-    await AsyncStorage.setItem(draftKey, JSON.stringify(d)).catch(() => {});
+    try {
+      await AsyncStorage.setItem(draftKey, JSON.stringify(d));
+    } catch {
+      // Niet weggaan: dan was je hem kwijt terwijl je dacht dat hij bewaard was.
+      toast.error("Het klad kon niet bewaard worden.");
+      return;
+    }
     setKept(true);
+    toast.show("Bewaard als klad.");
     safeBack(router, "/feed");
   }
 
@@ -303,6 +315,9 @@ export function useCompose() {
         });
         await AsyncStorage.removeItem(draftKey).catch(() => {});
         setPublished(true);
+        // Je gaat zo naar de feed: daar staat niet dát het gelukt is.
+        toast.show("Poll gedeeld met je lincs.");
+        doneHaptic();
         await invalidatePostCaches(qc);
         setTimeout(() => safeBack(router, "/feed"), 1200);
         return;
@@ -319,22 +334,30 @@ export function useCompose() {
         meta: { ...(preview ?? {}), ...(swatch ? { swatch } : null) } as Partial<LinkPreview>,
         visibility: "feed",
         audienceChatId: audience,
+        onProgress: imageUris.length > 1 ? (n, total) => setProgress({ done: n, total }) : undefined,
       });
       await AsyncStorage.removeItem(draftKey).catch(() => {});
       setPublished(true);
+      setProgress(null);
+      toast.show(audience ? `Gedeeld in ${audienceLabel}.` : "Gedeeld met je lincs.");
+      doneHaptic();
       await invalidatePostCaches(qc);
       setTimeout(() => safeBack(router, "/feed"), 1200);
     } catch (e) {
       setError(humanizeError(e, "post-compose", "Je bijdrage kon niet gedeeld worden. Probeer het opnieuw."));
+      setProgress(null);
       setSubmitting(false);
     }
   }
+
+  /** Wat de deelknop zegt terwijl hij bezig is: "Foto 2 van 4…" bij een album. */
+  const busyLabel = progress ? `Foto ${Math.min(progress.done + 1, progress.total)} van ${progress.total}…` : "Bezig…";
 
   const slotImage = kind === "foto" ? imageUri : preview?.image_url ?? null;
   const [panelW, setPanelW] = useState(0);
   const green = friendColor("green", scheme).fill;
 
-  return { audience: kind === "poll" ? null : audience, setAudience, audiences, audienceLabel, router, qc, t, scheme, myUserId, number, kind, setKind, title, setTitle, caption, setCaption, body, setBody, url, setUrl, hue, setHue, imageUri, setImageUri, imageUris, addPhotos, replacePhotos, preparing, removePhoto, pollOptions, setPollOption, addPollOption, removePollOption, pollMulti, setPollMulti, pollAnon, setPollAnon, pollProposals, setPollProposals, preview, submitting, published, error, kept, fc, pickImage, keep, canSubmit, publish, slotImage, panelW, setPanelW, green, dirty };
+  return { audience: kind === "poll" ? null : audience, setAudience, audiences, audienceLabel, router, qc, t, scheme, myUserId, number, kind, setKind, title, setTitle, caption, setCaption, body, setBody, url, setUrl, hue, setHue, imageUri, setImageUri, imageUris, addPhotos, replacePhotos, preparing, removePhoto, pollOptions, setPollOption, addPollOption, removePollOption, pollMulti, setPollMulti, pollAnon, setPollAnon, pollProposals, setPollProposals, preview, submitting, busyLabel, published, error, kept, fc, pickImage, keep, canSubmit, publish, slotImage, panelW, setPanelW, green, dirty };
 }
 
 export type Compose = ReturnType<typeof useCompose>;
@@ -344,7 +367,7 @@ export default function ComposeScreen() {
   const desktop = useIsDesktop();
   const c = useCompose();
   const [panelH, setPanelH] = useState(297);
-  const { t, scheme, number, kind, setKind, title, setTitle, caption, setCaption, body, setBody, url, setUrl, hue, setHue, submitting, published, error, fc, keep, canSubmit, publish, slotImage, panelW, setPanelW, green, dirty } = c;
+  const { t, scheme, number, kind, setKind, title, setTitle, caption, setCaption, body, setBody, url, setUrl, hue, setHue, submitting, busyLabel, published, error, fc, keep, canSubmit, publish, slotImage, panelW, setPanelW, green, dirty } = c;
   const catalogus = useThemeSpec().layout === "catalogus";
   const catalogusDesktop = useCatalogusDesktop();
   if (desktop) return <DesktopCompose c={c} />;
@@ -571,7 +594,7 @@ export default function ComposeScreen() {
         <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 12 }}>
           <Btn label={t.draft} flex={1} onPress={keep} disabled={!dirty || submitting} />
           <Btn
-            label={published ? t.published : t.publish}
+            label={published ? t.published : submitting ? busyLabel : t.publish}
             fill
             flex={1.6}
             onPress={publish}

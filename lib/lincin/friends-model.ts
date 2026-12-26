@@ -29,6 +29,20 @@ export function useFriendsModel() {
   const toast = useToast();
 
   const [query, setQuery] = useState("");
+  /**
+   * Welke rijen nu iets doen (een friendship-id, of bij een verzoek het id
+   * van wie je het stuurt). Zolang hij hier staat doet een tweede tik niets
+   * en zegt de knop "Bezig…".
+   */
+  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+  const mark = (id: string, on: boolean) =>
+    setBusy((s) => {
+      const n = new Set(s);
+      if (on) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  const isBusy = (id: string) => busy.has(id);
 
   const profile = useQuery({
     queryKey: ["profile", myUserId],
@@ -38,10 +52,13 @@ export function useFriendsModel() {
   async function onShareLink() {
     const username = profile.data?.username;
     if (!username) return;
-    await shareText({
+    const result = await shareText({
       title: "Voeg me toe op Lincin",
       message: `Linc met mij op Lincin: ${buildAddFriendUrl(username)}`,
     });
+    // Op web zonder deelvenster belandt hij stil op het klembord: zeg dat.
+    if (result === "copied") toast.show("Link gekopieerd.");
+    else if (result === "failed") toast.error("Je link kon niet gedeeld worden.", { action: { label: "Opnieuw", onPress: () => void onShareLink() } });
   }
   const trimmed = query.trim();
 
@@ -90,32 +107,45 @@ export function useFriendsModel() {
 
   const searchResults = (search.data ?? []).filter((p) => !friendIds.has(p.id));
 
-  async function onSendRequest(targetId: string) {
+  /** `true` als het verzoek verstuurd is — contacts zet er "Verstuurd" bij. */
+  async function onSendRequest(targetId: string): Promise<boolean> {
+    if (busy.has(targetId)) return false;
+    mark(targetId, true);
     try {
       await sendFriendRequest(myUserId, targetId);
       await qc.invalidateQueries({ queryKey: ["friendships", myUserId] });
       setQuery("");
       toast.show("Linc-verzoek verstuurd.");
+      return true;
     } catch {
       toast.error("Het verzoek kon niet verstuurd worden.", {
-        action: { label: "Opnieuw", onPress: () => onSendRequest(targetId) },
+        action: { label: "Opnieuw", onPress: () => void onSendRequest(targetId) },
       });
+      return false;
+    } finally {
+      mark(targetId, false);
     }
   }
 
-  async function onAccept(friendshipId: string, requesterId: string) {
+  async function onAccept(friendshipId: string, requesterId: string, name?: string) {
+    if (busy.has(friendshipId)) return;
+    mark(friendshipId, true);
     try {
       await acceptFriendRequest(friendshipId, myUserId, requesterId);
       await qc.invalidateQueries({ queryKey: ["friendships", myUserId] });
+      // De rij verhuist naar een andere rubriek, vaak buiten beeld.
+      toast.show(name ? `Jij en ${name} zijn nu lincs.` : "Jullie zijn nu lincs.");
     } catch {
       // Stond hier zonder `try`: een mislukte accept werd een onafgevangen
       // rejection, dus de rij bleef staan en er stond nergens waarom.
       toast.error("Het verzoek kon niet aanvaard worden.", {
         action: {
           label: "Opnieuw",
-          onPress: () => onAccept(friendshipId, requesterId),
+          onPress: () => onAccept(friendshipId, requesterId, name),
         },
       });
+    } finally {
+      mark(friendshipId, false);
     }
   }
 
@@ -161,9 +191,14 @@ export function useFriendsModel() {
       if (!ok) return;
     }
 
+    if (busy.has(friendshipId)) return;
+    mark(friendshipId, true);
     try {
       await deleteFriendship(friendshipId);
       await qc.invalidateQueries({ queryKey: ["friendships", myUserId] });
+      toast.show(
+        kind === "remove" ? `Linc met ${name} verbroken.` : kind === "reject" ? "Verzoek geweigerd." : "Verzoek ingetrokken."
+      );
     } catch {
       toast.error(
         kind === "remove"
@@ -178,6 +213,8 @@ export function useFriendsModel() {
           },
         }
       );
+    } finally {
+      mark(friendshipId, false);
     }
   }
 
@@ -198,5 +235,6 @@ export function useFriendsModel() {
     onSendRequest,
     onAccept,
     onDelete,
+    isBusy,
   };
 }

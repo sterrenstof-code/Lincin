@@ -12,6 +12,7 @@ import { listMyFriendships, type FriendshipWithProfile } from "@/lib/api/friends
 import { color, friendColor, hueFor, useScheme, useThemeSpec } from "@/lib/design/theme";
 import { sans, serif } from "@/lib/design/type";
 import { usePageTitle } from "@/lib/page-title";
+import { useToast } from "@/lib/toast";
 
 /**
  * Nieuwe groep, in de vorm van het thema (components/lincin/SubPage) —
@@ -34,6 +35,7 @@ export default function GroupCreateScreen() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   const friendships = useQuery({
     queryKey: ["friendships", myUserId],
@@ -66,6 +68,8 @@ export default function GroupCreateScreen() {
       const chatId = await createGroupChat(trimmedName, Array.from(selectedIds));
       await qc.invalidateQueries({ queryKey: ["chats", myUserId] });
       router.replace(`/chat/${chatId}`);
+      // Het nieuwe gesprek is nog leeg; de strook zegt dat het er staat.
+      toast.show("Groep gemaakt.");
     } catch (e: any) {
       setError(e?.message ?? "Kon groep niet aanmaken.");
     } finally {

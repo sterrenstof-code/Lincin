@@ -13,6 +13,7 @@ import { joinEventByCode } from "@/lib/api/events";
 import { color, friendColor, hueFor, RASTER, useScheme, useThemeSpec, type Hue } from "@/lib/design/theme";
 import { serif } from "@/lib/design/type";
 import { usePageTitle } from "@/lib/page-title";
+import { useToast } from "@/lib/toast";
 
 /**
  * Wat de `join_event`-RPC opwerpt, in taal die de ontvanger van een
@@ -63,6 +64,7 @@ export default function JoinEventScreen() {
 
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     if (loading) return;
@@ -94,11 +96,13 @@ export default function JoinEventScreen() {
           return;
         }
         router.replace(`/event/${result.eventId}`);
+        // Op de eventpagina zie je niet dat je er nét bij kwam.
+        toast.show("Je doet mee.");
       } catch (e: any) {
         setError(joinErrorText(e?.message));
       }
     })();
-  }, [code, loading, session, router, qc]);
+  }, [code, loading, session, router, qc, toast]);
 
   const insets = useSafeAreaInsets();
   const hue = hueFor(code);

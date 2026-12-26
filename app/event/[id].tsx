@@ -65,6 +65,7 @@ import { openExternal, safeHttpUrl } from "@/lib/safe-url";
 import { copyToClipboard } from "@/lib/share";
 import { supabase } from "@/lib/supabase/client";
 import { usePageTitle } from "@/lib/page-title";
+import { useToast } from "@/lib/toast";
 import { useIsDesktop } from "@/lib/lincin/desktop";
 import { hhmm } from "@/lib/lincin/model";
 import { MAX_UPLOAD_BATCH } from "@/lib/lincin/compose";
@@ -96,6 +97,7 @@ export default function EventDetailScreen() {
 
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const toast = useToast();
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guestsOpen, setGuestsOpen] = useState(false);
@@ -255,6 +257,7 @@ export default function EventDetailScreen() {
       await deleteEvent(eventId);
       await qc.invalidateQueries({ queryKey: ["events", myUserId] });
       safeBack(router, "/events");
+      toast.show("Event verwijderd.");
     } catch (e: any) {
       setError(e?.message ?? "Kon het event niet verwijderen.");
     }
@@ -360,7 +363,12 @@ export default function EventDetailScreen() {
     }
 
     const ok = assets.length - failed;
-    if (failed > 0) {
+    if (failed === 0) {
+      // Tot nu meldde de lus alleen wat misging; wie vijftig foto's koos
+      // zag de teller verdwijnen en moest zelf gaan tellen.
+      const allPhotos = assets.every((a) => a.type !== "video");
+      toast.show(`${allPhotos ? plural(ok, "foto", "foto's") : plural(ok, "bestand", "bestanden")} toegevoegd.`);
+    } else {
       setError(
         (prev) =>
           `${plural(ok, "bestand", "bestanden")} toegevoegd, ${failed} niet. ` +
@@ -382,6 +390,8 @@ export default function EventDetailScreen() {
     if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
+    } else {
+      toast.error("Kopiëren lukte niet.", { action: { label: "Opnieuw", onPress: onCopyInvite } });
     }
   }
 

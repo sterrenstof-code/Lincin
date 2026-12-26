@@ -84,7 +84,7 @@ export function NieuwCatalogus({ c }: { c: Compose }) {
         ]}
         terug={() => setStap(1)}
         deel={c.publish}
-        deelTekst={c.published ? "Gedeeld" : c.submitting ? "Bezig" : "Deel"}
+        deelTekst={c.published ? "Gedeeld" : c.submitting ? c.busyLabel : "Deel"}
         kanDelen={c.canSubmit && !c.published}
         voorwerp={voorwerp}
         hoogte={soort === "foto" ? 400 : 260}

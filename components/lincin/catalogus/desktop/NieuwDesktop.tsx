@@ -217,7 +217,7 @@ export function NieuwDesktop({ c, sluit }: { c: Compose; sluit: () => void }) {
             </button>
           ) : null}
           <button className="btn S" style={{ flex: 1, justifyContent: "center", opacity: c.canSubmit && !c.published ? 1 : 0.4 }} disabled={!c.canSubmit || c.published} onClick={c.publish} data-meet="deel">
-            {c.published ? "Gedeeld" : c.submitting ? "Bezig" : "Deel"}
+            {c.published ? "Gedeeld" : c.submitting ? c.busyLabel : "Deel"}
           </button>
         </div>
       </aside>

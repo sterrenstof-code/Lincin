@@ -21,6 +21,7 @@ import {
 } from "@/components/lincin/auth/AuthKit";
 import { getMyFriendCode } from "@/lib/api/friend-codes";
 import { getProfile, updateMyProfile, uploadAvatar } from "@/lib/api/profiles";
+import { done as doneHaptic } from "@/lib/haptics";
 import { deleteMyAccount } from "@/lib/api/account";
 import { AGE_REFUSED_TEXT, markAgeRefused, oldEnough } from "@/lib/auth/age";
 import { useAuth } from "@/lib/auth/provider";
@@ -151,8 +152,16 @@ function PhotoStep({ userId, onNext }: { userId: string; onNext: () => void }) {
   const shown = preview ?? profile.data?.avatar_url ?? null;
 
   async function onPick() {
+    // Eén foto tegelijk: een tweede keuze tijdens het uploaden haalde de eerste in.
+    if (busy) return;
     setError(null);
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.85 });
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.85 });
+    } catch {
+      setError("Die foto kon niet geladen worden. Probeer het opnieuw.");
+      return;
+    }
     if (result.canceled) return;
     const asset = result.assets[0];
     setPreview(asset.uri);
@@ -164,6 +173,7 @@ function PhotoStep({ userId, onNext }: { userId: string; onNext: () => void }) {
       const url = await uploadAvatar(userId, bytes, prepared.mimeType ?? "image/jpeg");
       await updateMyProfile(userId, { avatar_url: url });
       await qc.invalidateQueries({ queryKey: ["profile", userId] });
+      doneHaptic();
     } catch (e: any) {
       setPreview(null);
       setError(e?.message ?? "De foto kon niet bewaard worden.");
@@ -197,7 +207,7 @@ function PhotoStep({ userId, onNext }: { userId: string; onNext: () => void }) {
       </View>
 
       <View style={{ marginTop: 24, marginHorizontal: 6, gap: 6 }}>
-        <OutlineButton label={shown ? "Andere foto" : "Kies een foto"} onPress={onPick} />
+        <OutlineButton label={busy ? "Foto uploaden…" : shown ? "Andere foto" : "Kies een foto"} onPress={onPick} />
       </View>
       {error ? (
         <View style={{ marginTop: 14, marginHorizontal: 24 }}>

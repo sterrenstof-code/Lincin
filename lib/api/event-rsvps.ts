@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
 import { useCallback, useEffect } from "react";
+import { Platform } from "react-native";
 
 import { uniqueTopic } from "../supabase/channel";
 import { supabase } from "../supabase/client";
@@ -84,6 +86,8 @@ export function useEventRsvps(eventIds: string[], myUserId: string, onError: (er
       const prev = qc.getQueryData<EventRsvp[]>(key) ?? [];
       const rest = prev.filter((r) => !(r.event_id === eventId && r.user_id === myUserId));
       qc.setQueryData<EventRsvp[]>(key, next ? [...rest, { event_id: eventId, user_id: myUserId, status: next }] : rest);
+      // De knop springt meteen om; een tik erbij voelt als een antwoord.
+      if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
       try {
         await setRsvp(eventId, myUserId, next);
         const self = JSON.stringify(key);
