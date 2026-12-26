@@ -89,7 +89,8 @@ export async function uriToBytes(uri: string): Promise<Uint8Array<ArrayBuffer>> 
 export async function bytesToDisplayUri(
   bytes: Uint8Array,
   mimeType: string,
-  filename: string
+  filename: string,
+  originalName?: string
 ): Promise<string> {
   if (Platform.OS === "web") {
     // Het type komt van de afzender. Een blob: URL draait op onze eigen
@@ -98,11 +99,34 @@ export async function bytesToDisplayUri(
     const blob = new Blob([bytes as any], { type: safeBlobType(mimeType) });
     return URL.createObjectURL(blob);
   }
-  const path = `${FileSystem.cacheDirectory}${filename}`;
+  const path = `${FileSystem.cacheDirectory}${withMediaExtension(filename, mimeType, originalName)}`;
   await FileSystem.writeAsStringAsync(path, bytesToBase64(bytes), {
     encoding: FileSystem.EncodingType.Base64,
   });
   return path;
+}
+
+const MIME_EXT: Record<string, string> = {
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
+  "image/heic": "heic", "image/heif": "heif", "image/avif": "avif",
+  "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "video/x-m4v": "m4v",
+  "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/m4a": "m4a", "audio/x-m4a": "m4a",
+  "audio/aac": "aac", "audio/ogg": "ogg", "audio/wav": "wav", "audio/webm": "webm",
+  "application/pdf": "pdf",
+};
+
+/**
+ * `att-<uuid>.bin` → `att-<uuid>.mp4`. Het opslagpad eindigt altijd op
+ * `.bin`, en iOS kijkt naar de extensie: AVPlayer speelde video/spraak dan
+ * niet af en delen/bewaren gaf een `.bin`. De uuid blijft, dus de naam is
+ * nog steeds uniek. Onbekend type (een .docx, een .zip): de extensie van
+ * de oorspronkelijke bestandsnaam, anders blijft het `.bin`.
+ */
+export function withMediaExtension(filename: string, mimeType: string, originalName?: string): string {
+  const fromName = originalName?.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toLowerCase();
+  const ext = MIME_EXT[(mimeType ?? "").toLowerCase().split(";")[0].trim()] ?? fromName;
+  if (!ext) return filename;
+  return `${filename.replace(/\.bin$/i, "")}.${ext}`;
 }
 
 const RENDERABLE = /^(image\/(jpeg|png|webp|gif|heic|heif|avif)|video\/(mp4|quicktime|webm|x-m4v)|audio\/(mpeg|mp4|aac|ogg|wav|webm|x-m4a))$/;

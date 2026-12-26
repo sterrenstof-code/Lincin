@@ -23,6 +23,7 @@ import { sendMessage } from "@/lib/api/messages";
 import { getProfile } from "@/lib/api/profiles";
 import { uriToBytes } from "@/lib/crypto/file";
 import { color, hueFor, RASTER, useThemeSpec } from "@/lib/design/theme";
+import { stableCacheKey } from "@/lib/media";
 import { usePageTitle } from "@/lib/page-title";
 import { prepareImageForUpload } from "@/lib/image-prep";
 import { getLang } from "@/lib/i18n";
@@ -245,7 +246,7 @@ export default function GroupInfoScreen() {
       }}
     >
       {groupAvatarUrl ? (
-        <Image source={{ uri: groupAvatarUrl, cacheKey: groupAvatarUrl.split("?")[0] }} cachePolicy="disk" style={{ width: 88, height: 88 }} contentFit="cover" />
+        <Image source={{ uri: groupAvatarUrl, cacheKey: stableCacheKey(groupAvatarUrl) }} cachePolicy="disk" style={{ width: 88, height: 88 }} contentFit="cover" />
       ) : (
         <Ionicons name="people" color={color("ink")} size={30} />
       )}

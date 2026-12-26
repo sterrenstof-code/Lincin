@@ -411,6 +411,11 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       const name = requester?.display_name ?? requester?.username ?? "Iemand";
 
+      // Dezelfde schakelaars als de andere meldingen: wie "overig" uit heeft
+      // of in de stille uren zit, krijgt het verzoek pas in de app te zien.
+      const allowed = await allowedRecipients(admin, [addresseeId], categoryOf("friend_request"));
+      if (!allowed.has(addresseeId)) return new Response("muted by prefs", { status: 200 });
+
       const { data: devices } = await admin
         .from("user_devices")
         .select("push_token")
@@ -420,7 +425,8 @@ Deno.serve(async (req: Request) => {
         to: d.push_token,
         title: "Nieuw vriendschapsverzoek",
         body: `${name} wil je toevoegen op Lincin.`,
-        data: { type: "friend_request" },
+        // Een tik opent de linc-verzoeken (app/(app)/friends.tsx), niet de feed.
+        data: { type: "friend_request", path: "/friends", tag: `friend-${requesterId}` },
       }));
     } else if (table === "notifications") {
       const recipientId = record.user_id;

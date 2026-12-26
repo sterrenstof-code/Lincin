@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { IMG, stableCacheKey } from "@/lib/media";
+import { openExternal, safeHttpUrl } from "@/lib/safe-url";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useState, type ReactNode } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
@@ -600,6 +601,7 @@ function ContributionTile({
   const th = spec.id;
   const ink = color("ink");
   const author = c.author?.display_name ?? c.author?.username ?? "Onbekend";
+  const linkUrl = safeHttpUrl(c.link_url);
   const frame: ViewStyle =
     th === "magazine"
       ? { backgroundColor: color("paper2") }
@@ -642,11 +644,26 @@ function ContributionTile({
           />
         </Pressable>
       ) : (
-        <View style={{ flex: 1, padding: 14, justifyContent: "center", backgroundColor: "transparent" }}>
-          <Text numberOfLines={5} style={th === "magazine" ? [serif(true), { fontSize: 17, lineHeight: 22, color: ink }] : [sans(400), { fontSize: 14, lineHeight: 19, color: ink }]}>
-            {c.caption ?? c.link_url ?? ""}
-          </Text>
-        </View>
+        // Een link-bijdrage: notitie én adres tonen, en de tegel opent de link
+        // (alleen http(s), via safeHttpUrl) — anders bleef de link dood tekst.
+        <Pressable
+          accessibilityRole={linkUrl ? "link" : undefined}
+          accessibilityLabel={linkUrl ? c.caption ?? linkUrl : undefined}
+          disabled={!linkUrl}
+          onPress={() => openExternal(linkUrl)}
+          style={[{ flex: 1, padding: 14, justifyContent: "center", backgroundColor: "transparent" }, linkUrl && Platform.OS === "web" ? ({ cursor: "pointer" } as object) : null]}
+        >
+          {c.caption ? (
+            <Text numberOfLines={linkUrl ? 4 : 5} style={th === "magazine" ? [serif(true), { fontSize: 17, lineHeight: 22, color: ink }] : [sans(400), { fontSize: 14, lineHeight: 19, color: ink }]}>
+              {c.caption}
+            </Text>
+          ) : null}
+          {c.link_url ? (
+            <Text numberOfLines={2} style={[sans(500), { marginTop: c.caption ? 6 : 0, fontSize: 12, lineHeight: 16, color: ink, textDecorationLine: linkUrl ? "underline" : "none" }]}>
+              {c.link_url}
+            </Text>
+          ) : null}
+        </Pressable>
       )}
       {canDelete ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Bijdrage verwijderen" onPress={onDelete} hitSlop={8} style={[badge, { right: 8, width: 28, height: 28 }]}>

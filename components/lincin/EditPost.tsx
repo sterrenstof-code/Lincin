@@ -12,7 +12,7 @@ import { MAX_PHOTOS } from "@/lib/lincin/compose";
 import { invalidatePostCaches } from "@/lib/post-cache";
 
 import { BORDER, Btn, Mono } from "./ui";
-import { prepareImageForUpload } from "@/lib/image-prep";
+import { prepareImagesForUpload } from "@/lib/image-prep";
 
 /**
  * Je eigen bijdrage bewerken: de foto's, de titel en de tekst.
@@ -32,6 +32,7 @@ export function EditPost({ post, onDone }: { post: PostWithAuthor; onDone: () =>
   const [body, setBody] = useState(post.body_text ?? "");
   const [photos, setPhotos] = useState<EditPhoto[]>(() => initialPhotos(post));
   const [saving, setSaving] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const hasPhotos = !!post.image_path;
@@ -40,22 +41,30 @@ export function EditPost({ post, onDone }: { post: PostWithAuthor; onDone: () =>
 
   async function addPhotos() {
     const room = MAX_PHOTOS - photos.length;
-    if (room <= 0) return;
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.9,
-      allowsMultipleSelection: room > 1,
-      selectionLimit: room,
-      orderedSelection: true,
-    });
-    // Verkleind meteen bij het kiezen: wat in het vak staat is wat de
-    // bucket in gaat, en zes originelen van 10 MB uploaden duurt op 4G minuten.
-    const assets = result.canceled ? [] : (result.assets ?? []).filter((a) => !!a.uri);
-    const prepared = await Promise.all(
-      assets.map((a) => prepareImageForUpload(a.uri, { mimeType: a.mimeType, width: a.width, height: a.height })),
-    );
-    const picked = prepared.map((p) => p.uri);
-    if (picked.length) setPhotos((p) => [...p, ...picked.map((uri) => ({ path: null, uri }))].slice(0, MAX_PHOTOS));
+    if (room <= 0 || preparing) return;
+    setError(null);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.9,
+        allowsMultipleSelection: room > 1,
+        selectionLimit: room,
+        orderedSelection: true,
+      });
+      // Verkleind meteen bij het kiezen: wat in het vak staat is wat de
+      // bucket in gaat, en zes originelen van 10 MB uploaden duurt op 4G minuten.
+      const assets = result.canceled ? [] : (result.assets ?? []).filter((a) => !!a.uri);
+      if (!assets.length) return;
+      setPreparing(true);
+      const prepared = await prepareImagesForUpload(assets);
+      const picked = prepared.map((p) => p.uri);
+      setPhotos((p) => [...p, ...picked.map((uri) => ({ path: null, uri }))].slice(0, MAX_PHOTOS));
+    } catch (e) {
+      // Zie post-compose: zonder dit gebeurde er na het kiezen niets.
+      setError(e instanceof Error ? e.message : t.failed);
+    } finally {
+      setPreparing(false);
+    }
   }
 
   function move(i: number, d: number) {
@@ -153,7 +162,7 @@ export function EditPost({ post, onDone }: { post: PostWithAuthor; onDone: () =>
       ) : null}
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Btn label={t.cancel} flex={1} onPress={onDone} disabled={saving} />
-        <Btn label={saving ? t.saving : t.save} fill flex={1.6} onPress={save} disabled={saving} />
+        <Btn label={saving || preparing ? t.saving : t.save} fill flex={1.6} onPress={save} disabled={saving || preparing} />
       </View>
     </View>
   );

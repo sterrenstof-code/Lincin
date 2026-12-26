@@ -39,6 +39,14 @@ export default function QRScanScreen() {
       return;
     }
 
+    // Een event-uitnodiging (de QR van event-qr): /e/<code>, net als de link.
+    const eventCode = extractEventCode(data);
+    if (eventCode) {
+      scannedRef.current = true;
+      router.replace(`/e/${encodeURIComponent(eventCode)}`);
+      return;
+    }
+
     const username = extractUsername(data);
     if (!username) {
       setScanError("Geen geldige Lincin-code.");
@@ -162,6 +170,17 @@ function extractUsername(raw: string): string | null {
     if (match) return decodeURIComponent(match[1]).toLowerCase();
   }
   return null;
+}
+
+/** https://lincin.app/e/<code> of lincin://e/<code> — de join-link van een event. */
+function extractEventCode(raw: string): string | null {
+  const match = raw.trim().match(/(?:^lincin:\/\/|^https?:\/\/[^/]+\/)e\/([^/?#]+)/i);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
 }
 
 /** https://lincin.app/c/<token of jv-4821>, lincin://c/…, of de code zelf. */

@@ -41,11 +41,29 @@ export function KeyGate({ userId, status, onDone }: { userId: string; status: Ke
 }
 
 /**
+ * De getoonde herstelcode blijft dezelfde tot hij bewaard is. Een wissel
+ * tussen licht en donker hertekent op de telefoon de hele boom (zie de
+ * ErrorBoundary in app/_layout.tsx), en dan verscheen er een nieuwe code
+ * terwijl je de oude al had opgeschreven — die daarna nooit werkte.
+ */
+const pendingCodes = new Map<string, string>();
+const codeKey = (userId: string, renew: boolean) => `${userId}|${renew ? "renew" : "first"}`;
+function pendingCode(userId: string, renew: boolean): string {
+  const key = codeKey(userId, renew);
+  let code = pendingCodes.get(key);
+  if (!code) {
+    code = generateRecoveryCode();
+    pendingCodes.set(key, code);
+  }
+  return code;
+}
+
+/**
  * De herstelcode tonen en de versleutelde kopie bewaren. Ook vanuit de
  * instellingen (`renew`): een nieuwe code maakt de oude ongeldig.
  */
 export function BackupView({ userId, onDone, renew = false, onBack }: { userId: string; onDone: () => void; renew?: boolean; onBack?: () => void }) {
-  const code = useMemo(() => generateRecoveryCode(), []);
+  const code = useMemo(() => pendingCode(userId, renew), [userId, renew]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -55,6 +73,7 @@ export function BackupView({ userId, onDone, renew = false, onBack }: { userId: 
     setError(null);
     try {
       await saveRecoveryBackup(userId, code);
+      pendingCodes.delete(codeKey(userId, renew));
       onDone();
     } catch (e) {
       setError((e as Error)?.message ?? "Bewaren is niet gelukt. Probeer het opnieuw.");

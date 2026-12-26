@@ -61,6 +61,7 @@ import { humanizeError } from "@/lib/errors";
 import { useLang, useT, type Lang } from "@/lib/i18n";
 import { plural } from "@/lib/plural";
 import { safeBack, useBackTarget } from "@/lib/nav";
+import { openExternal, safeHttpUrl } from "@/lib/safe-url";
 import { copyToClipboard } from "@/lib/share";
 import { supabase } from "@/lib/supabase/client";
 import { usePageTitle } from "@/lib/page-title";
@@ -516,6 +517,14 @@ export default function EventDetailScreen() {
       title: ev.name,
     });
   };
+  // Een foto opent de diavoorstelling, een link de site zelf (alleen http(s)).
+  // Video's spelen in de tegel; die krijgen niets.
+  const openBijdrage = (c: ContributionWithAuthor) => {
+    if (c.media_type === "video") return undefined;
+    if (c.image_url) return () => openPhoto(c);
+    const url = safeHttpUrl(c.link_url);
+    return url ? () => openExternal(url) : undefined;
+  };
 
   // De gastenlijst, het beheer en het toevoegmenu: dezelfde bladen in elk thema.
   const lagen = (
@@ -612,10 +621,10 @@ export default function EventDetailScreen() {
           id: c.id,
           beeld: c.image_url ?? null,
           video: c.media_type === "video",
-          tekst: c.caption ?? c.link_url ?? "",
+          tekst: bijdrageTekst(c),
           wie: c.user_id === myUserId ? t.me : (c.author?.display_name ?? c.author?.username ?? "Onbekend"),
           tijd: hhmm(c.created_at),
-          open: c.media_type !== "video" && c.image_url ? () => openPhoto(c) : undefined,
+          open: openBijdrage(c),
           verwijder: c.user_id === myUserId || ev.is_host ? () => onDeleteContribution(c) : undefined,
         }))}
         lagen={lagen}
@@ -691,15 +700,15 @@ export default function EventDetailScreen() {
               ) : c.image_url ? (
                 <Foto b={132} h={168} beeld={c.image_url} cacheKey={c.image_path ?? undefined} />
               ) : (
-                <TekstBlad tekst={c.caption ?? c.link_url ?? ""} />
+                <TekstBlad tekst={bijdrageTekst(c)} />
               ),
             regels: [
               { label: "Wie", waarde: wie },
               { label: "Soort", waarde: c.media_type === "video" ? "video" : c.image_url ? "foto" : c.link_url ? "link" : "tekst" },
               { label: "Tijd", waarde: hhmm(c.created_at) },
             ],
-            label: `${c.media_type === "video" ? "Video" : "Foto"} van ${wie}`,
-            open: c.media_type !== "video" && c.image_url ? () => openPhoto(c) : undefined,
+            label: `${c.media_type === "video" ? "Video" : c.image_url ? "Foto" : c.link_url ? "Link" : "Tekst"} van ${wie}`,
+            open: openBijdrage(c),
             verwijder: c.user_id === myUserId || ev.is_host ? () => onDeleteContribution(c) : undefined,
           };
         })}
@@ -786,6 +795,11 @@ export default function EventDetailScreen() {
  * Beheer van de host: wie mag binnen, en wie wacht. Een blad in de vorm van
  * het thema: tweede papier (magazine), tegel (modern).
  */
+/** Notitie én adres van een link-bijdrage; eerder viel de link weg zodra er een notitie bij stond. */
+function bijdrageTekst(c: ContributionWithAuthor): string {
+  return [c.caption, c.link_url].filter(Boolean).join("\n");
+}
+
 function AccessModal({
   visible,
   onClose,

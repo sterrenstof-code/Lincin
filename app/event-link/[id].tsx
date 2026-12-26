@@ -37,11 +37,15 @@ export default function EventLinkComposeScreen() {
     if (!canSubmit) return;
     setSubmitting(true);
     setError(null);
+    // Wie "lincin.app" typt zonder schema, bedoelt https://; anders slaagt
+    // safeHttpUrl op de eventpagina niet en is de link niet aan te tikken.
+    const raw = link.trim();
+    const linkUrl = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`;
     try {
       await contributeToEvent({
         eventId,
         userId: myUserId,
-        linkUrl: link.trim(),
+        linkUrl,
         caption: caption.trim() || null,
       });
       await qc.invalidateQueries({ queryKey: ["event-contributions", eventId] });

@@ -1,9 +1,10 @@
+// `B)` zonder neus staat er niet in: "(zie B)" is gewone tekst, en werd 😎.
 const EMOTICON_MAP: [RegExp, string][] = [
   [/:-?\)/g,  "😊"], [/:-?D/g,   "😄"], [/:-?\(/g,  "😔"],
   [/;-?\)/g,  "😉"], [/:-?P/gi,  "😛"], [/:-?\*/g,  "😘"],
   [/:-?O/gi,  "😮"], [/:-?\|/g,  "😐"], [/>:-?\(/g, "😠"],
   [/:-?\//g,  "😕"], [/:'?\(/g,  "😢"], [/\^_?\^/g, "😊"],
-  [/<3/g,     "❤️"], [/<\/3/g,   "💔"], [/B-?\)/g,  "😎"],
+  [/<3/g,     "❤️"], [/<\/3/g,   "💔"], [/B-\)/g,   "😎"],
   [/:-?X/gi,  "🤐"], [/O:-?\)/g, "😇"], [/:-?S/gi,  "😖"],
 ];
 
@@ -411,6 +412,10 @@ export function replaceEmoticons(text: string): string {
   let result = replaceShortcodes(text);
   for (const [pattern, emoji] of EMOTICON_MAP) {
     result = result.replace(pattern, (match, offset, str) => {
+      // Alleen los: aan het begin of na een spatie. Anders werd "https://"
+      // per toetsaanslag "https😕/" en "a:/b" een gezichtje.
+      const before = offset > 0 ? str[offset - 1] : undefined;
+      if (before !== undefined && !/\s/.test(before)) return match;
       const after = str[offset + match.length];
       if (after === undefined) return /[a-z]$/i.test(match) ? match : emoji;
       if (/[\s.,!?]/.test(after)) return emoji;

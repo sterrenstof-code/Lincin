@@ -16,6 +16,7 @@ import { clearAppLock } from "../app-lock";
 import { clearChatPreviews } from "../chat-preview";
 import { clearDecryptedAttachments } from "../crypto/file";
 import { clearIdentity } from "../crypto/keys";
+import { forgetPushToken } from "../push";
 import { clearHues, type Hue } from "../design/theme";
 import { clearDrafts } from "../lincin/drafts";
 import { supabase } from "../supabase/client";
@@ -194,10 +195,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!error) {
           // Successful password login bewijst dat ze er één hebben — markeer
           // de vlag indien die nog niet aanwezig was, zodat de set-password
-          // gate die ze niet onnodig blokkeert.
-          await supabase.auth
-            .updateUser({ data: { has_password: true } })
-            .catch(() => {});
+          // gate die ze niet onnodig blokkeert. Alléén dan: `updateUser` vuurt
+          // USER_UPDATED vlak na SIGNED_IN, bij elke aanmelding opnieuw.
+          const { data } = await supabase.auth.getUser();
+          if (!data.user?.user_metadata?.has_password) {
+            await supabase.auth
+              .updateUser({ data: { has_password: true } })
+              .catch(() => {});
+          }
         }
         return { error };
       },
@@ -273,9 +278,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const { data } = await supabase.from("private_keys").select("user_id").eq("user_id", uid).maybeSingle();
           if (data) await clearIdentity();
         }
+        await forgetPushToken();
         await clearChatPreviews();
         await Promise.all([clearDrafts(), clearDecryptedAttachments()]);
-        await supabase.auth.signOut();
+        // Alleen dit toestel: "Uitloggen" op de telefoon logde ook web en elk
+        // ander toestel uit. En offline gaf de globale variant een netwerkfout
+        // terug zónder de sessie te wissen — je bleef ingelogd, met het
+        // app-slot al weg.
+        const { error: outErr } = await supabase.auth.signOut({ scope: "local" });
+        if (outErr) {
+          // Ook "local" vraagt de server eerst om het token in te trekken, en
+          // offline stopt auth-js dan vóór het wissen. Dan wissen we de sessie
+          // zelf: uitloggen moet altijd lukken (het app-slot rekent erop).
+          console.warn("signOut", outErr.message);
+          await (supabase.auth as unknown as { _removeSession(): Promise<void> })._removeSession();
+        }
         // Je kleuren per persoon horen bij jou, niet bij het toestel.
         clearHues();
         // Het slot ook: wie hierna inlogt, kiest zelf.

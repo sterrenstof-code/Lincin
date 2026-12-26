@@ -8,7 +8,7 @@ import { listFeedCallPlans, type CallPlanWithDetails } from "./call-plans";
 import { listFeedActivityEvents, listMemoryPosts, type ActivityEventWithActor } from "./activity-events";
 import { listMySharedLists, type SharedListWithDetails } from "./shared-lists";
 import type { LinkPreview } from "./unfurl";
-import { uploadBody } from "../upload-body";
+import { sniffImageType, uploadBody } from "../upload-body";
 
 /**
  * Vondsten ("finds") — de inhoud van de feed.
@@ -211,6 +211,10 @@ function contentTypeForExt(ext: string): string {
       return "image/png";
     case "webp":
       return "image/webp";
+    case "gif":
+      return "image/gif";
+    case "avif":
+      return "image/avif";
     case "heic":
     case "heif":
       return "image/heic";
@@ -313,12 +317,13 @@ export async function createFind(args: {
 
   for (let i = 0; i < uris.length; i++) {
     const uri = uris[i];
-    const ext = extFromUri(uri);
+    const bytes = await uriToBytes(uri);
+    // Wat de bytes zijn, niet wat de URI zegt (zie `sniffImageType`).
+    const ext = sniffImageType(bytes)?.ext ?? extFromUri(uri);
     // De eerste houdt het pad dat hij altijd had; de volgende krijgen een
     // teller erachter. Zo blijft één-foto-per-vondst bit voor bit hetzelfde.
     const path = i === 0 ? `${args.userId}/${postId}.${ext}` : `${args.userId}/${postId}-${i}.${ext}`;
     const contentType = contentTypeForExt(ext);
-    const bytes = await uriToBytes(uri);
     const blob = uploadBody(bytes, contentType);
     const { error: upErr } = await supabase.storage
       .from(POSTS_BUCKET)
@@ -814,10 +819,10 @@ export async function updatePostPhotos(
         paths.push(photo.path);
         continue;
       }
-      const ext = extFromUri(photo.uri);
+      const bytes = await uriToBytes(photo.uri);
+      const ext = sniffImageType(bytes)?.ext ?? extFromUri(photo.uri);
       const path = `${post.user_id}/${post.id}-${cryptoRandomId().slice(0, 8)}.${ext}`;
       const contentType = contentTypeForExt(ext);
-      const bytes = await uriToBytes(photo.uri);
       const blob = uploadBody(bytes, contentType);
       const { error } = await supabase.storage.from(POSTS_BUCKET).upload(path, blob, { contentType, upsert: false });
       if (error) throw error;
@@ -852,10 +857,21 @@ export async function deletePost(post: {
   image_path?: string | null;
   [extra: string]: unknown;
 }): Promise<void> {
+  // De album-foto's en de clip eerst opzoeken: na het wissen van de rij zijn
+  // `post_images` mee weg en mag niemand de bestanden nog lezen (0091), dus
+  // bleven ze voor altijd in de opslag staan. Alleen de omslag ging weg.
+  const [{ data: album }, { data: row }] = await Promise.all([
+    supabase.from("post_images").select("image_path").eq("post_id", post.id),
+    supabase.from("posts").select("video_path").eq("id", post.id).maybeSingle(),
+  ]);
   const { error } = await supabase.from("posts").delete().eq("id", post.id);
   if (error) throw error;
-  if (post.image_path) {
-    await supabase.storage.from(POSTS_BUCKET).remove([post.image_path]).catch(() => {});
+  const paths = new Set<string>();
+  if (post.image_path) paths.add(post.image_path);
+  for (const a of album ?? []) if (a.image_path) paths.add(a.image_path);
+  if (row?.video_path) paths.add(row.video_path);
+  if (paths.size) {
+    await supabase.storage.from(POSTS_BUCKET).remove([...paths]).catch(() => {});
   }
 }
 

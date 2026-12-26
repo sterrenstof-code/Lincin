@@ -180,6 +180,7 @@ async function registerWebPush(userId: string): Promise<string | null> {
       console.warn("registerWebPush db error", error.message);
       return null;
     }
+    await rememberPushToken(subscriptionJson);
 
     return subscription.endpoint;
   } catch (e) {
@@ -238,11 +239,38 @@ export async function registerPushToken(userId: string, opts: { ask?: boolean } 
       console.warn("registerPushToken db error", error.message);
       return null;
     }
+    await rememberPushToken(token);
 
     return token;
   } catch (e) {
     console.warn("registerPushToken failed", e);
     return null;
+  }
+}
+
+const PUSH_TOKEN_KEY = "lincin-push-token";
+
+async function rememberPushToken(token: string): Promise<void> {
+  await AsyncStorage.setItem(PUSH_TOKEN_KEY, token).catch(() => {});
+}
+
+/**
+ * Bij uitloggen: dit toestel niet meer aan dit account koppelen.
+ *
+ * Het pushtoken hoort bij de installatie, niet bij de persoon. Bleef de rij
+ * staan, dan kreeg wie hierna op dit toestel inlogde de meldingen van de
+ * vorige (met namen van afzenders), en mislukte zijn eigen registratie: de
+ * rij is van een ander en RLS laat hem die niet overnemen. Moet vóór
+ * `auth.signOut`, want daarna mag je je eigen rij niet meer wissen.
+ */
+export async function forgetPushToken(): Promise<void> {
+  try {
+    const token = await AsyncStorage.getItem(PUSH_TOKEN_KEY);
+    if (!token) return;
+    const { error } = await supabase.from("user_devices").delete().eq("push_token", token);
+    if (!error) await AsyncStorage.removeItem(PUSH_TOKEN_KEY);
+  } catch {
+    // Offline: de rij blijft, en de volgende aanmelding probeert het opnieuw.
   }
 }
 

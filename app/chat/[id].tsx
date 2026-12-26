@@ -1141,9 +1141,16 @@ export function ChatDetail({
     if (!myUserId || !id) return;
     const trimmed = newText.trim();
     if (!trimmed) return;
+    // De volledige inhoud meesturen: de server krijgt een nieuwe payload
+    // in z'n geheel, en zonder dit verdween de bijlage/reply bij iedereen.
+    const existing = messages?.find((m) => m.id === messageId)?.content;
+    if (!existing) {
+      toast.error("De bewerking kon niet bewaard worden.");
+      return;
+    }
     setEditingMessage(null);
     try {
-      await editMessage(messageId, id, trimmed, myUserId);
+      await editMessage(messageId, id, trimmed, myUserId, existing);
       // Lokaal meteen updaten zodat het niet wacht op realtime
       setMessages((prev) =>
         prev ? prev.map((m) =>
@@ -1260,7 +1267,8 @@ export function ChatDetail({
         attachment,
       });
       setUploadProgress(100);
-      setDraft("");
+      // Geen `setDraft("")`: het onderschrift komt uit het fotovenster
+      // (`pendingCaption`), dus wat je in de balk aan het typen was blijft staan.
       return true;
     } catch (e: any) {
       // Was een `Alert.alert`: een OS-venster dat het gesprek blokkeert
@@ -1298,7 +1306,7 @@ export function ChatDetail({
         setBatchProgress({ done: i + 1, total: images.length });
       }
       await sendMessage({ chatId: id, senderId: myUserId, text: caption.trim() || undefined, attachment: infos[0], album: infos });
-      setDraft("");
+      // De balk-tekst blijft staan: het onderschrift kwam uit `pendingCaption`.
       return true;
     } catch (e: any) {
       toast.error(e?.message ?? "De foto's konden niet verstuurd worden.");
@@ -3420,7 +3428,12 @@ const ThreadRow = memo(function ThreadRow({
        * je eigen bericht, en er moet tekst in zitten (een
        * foto valt niet te herschrijven).
        */
-      onEdit: isMine && live && !!text ? () => actions.edit(item.id, text) : undefined,
+      // Poll en call-plan: de tekst is de vraag/titel van een kaart die
+      // elders leeft — herschrijven zou alleen de chatregel wijzigen.
+      onEdit:
+        isMine && live && !!text && !item.content?.poll_id && !item.content?.call_plan_id
+          ? () => actions.edit(item.id, text)
+          : undefined,
       onDelete: isMine && live ? () => actions.remove(item.id) : undefined,
     };
   }, [item, isMine, live, senderName, actions]);
@@ -4829,6 +4842,56 @@ function AttachmentView({
 
 // ─── Inline chat kaarten voor call-plan en poll berichten ────────────────────
 
+/**
+ * Wat een poll- of belafspraakkaart toont zolang hij er niet is.
+ *
+ * Dit was altijd een draaiend wieltje — ook als het ophalen mislukte of de
+ * kaart verwijderd was, en dan draaide hij voor altijd. Nu: laden, een fout
+ * met "Opnieuw", of een regel dat hij weg is.
+ */
+function ChatCardPlaceholder({
+  isMine,
+  state,
+  onRetry,
+  goneText,
+}: {
+  isMine: boolean;
+  state: "loading" | "error" | "gone";
+  onRetry: () => void;
+  goneText: string;
+}) {
+  return (
+    <View
+      className={`mx-3 mb-1 ${isMine ? "self-end" : "self-start"}`}
+      style={{
+        width: "85%",
+        maxWidth: BUBBLE_MAX_W,
+        paddingHorizontal: space.md,
+        paddingVertical: space.md,
+        borderWidth: FEED_BORDER,
+        borderColor: rule.soft,
+      }}
+    >
+      {state === "loading" ? (
+        <ActivityIndicator size="small" color={feed.inkDim} />
+      ) : state === "gone" ? (
+        <Text style={[feedType.body, { color: feed.inkDim }]}>{goneText}</Text>
+      ) : (
+        <View className="flex-row items-center" style={{ gap: space.sm }}>
+          <Text style={[feedType.body, { color: feed.inkDim, flex: 1 }]}>
+            Kon niet geladen worden.
+          </Text>
+          <Pressable onPress={onRetry} accessibilityRole="button" hitSlop={8}>
+            <Text style={[feedType.label, { color: feed.ink, fontWeight: "700", textDecorationLine: "underline" }]}>
+              Opnieuw
+            </Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+}
+
 function ChatCallPlanCard({
   callPlanId,
   senderName,
@@ -4842,26 +4905,21 @@ function ChatCallPlanCard({
   const myUserId = session!.user.id;
   const [saving, setSaving] = useState<string | null>(null);
 
-  const { data: plan, refetch } = useQuery({
+  const toast = useToast();
+
+  const { data: plan, refetch, isError, isSuccess } = useQuery({
     queryKey: ["call-plan", callPlanId],
     queryFn: () => getCallPlanWithDetails(callPlanId),
   });
 
   if (!plan) {
     return (
-      <View
-        className={`mx-3 mb-1 ${isMine ? "self-end" : "self-start"}`}
-        style={{
-          width: "85%",
-          maxWidth: BUBBLE_MAX_W,
-          paddingHorizontal: space.md,
-          paddingVertical: space.md,
-          borderWidth: FEED_BORDER,
-          borderColor: rule.soft,
-        }}
-      >
-        <ActivityIndicator size="small" color={feed.inkDim} />
-      </View>
+      <ChatCardPlaceholder
+        isMine={isMine}
+        state={isError ? "error" : isSuccess ? "gone" : "loading"}
+        onRetry={() => refetch()}
+        goneText="Deze belafspraak bestaat niet meer."
+      />
     );
   }
 
@@ -4872,6 +4930,11 @@ function ChatCallPlanCard({
     try {
       await voteCallPlanSlot({ slotId, userId: myUserId, available: !currentlyYes });
       refetch();
+    } catch {
+      // Was stil: het vakje knipperde en bleef zoals het was.
+      toast.error("Je keuze kon niet bewaard worden.", {
+        action: { label: "Opnieuw", onPress: () => toggleSlot(slotId, currentlyYes) },
+      });
     } finally {
       setSaving(null);
     }
@@ -5048,26 +5111,21 @@ function ChatPollCard({
   const myUserId = session!.user.id;
   const [voting, setVoting] = useState(false);
 
-  const { data: poll, refetch } = useQuery({
+  const toast = useToast();
+
+  const { data: poll, refetch, isError, isSuccess } = useQuery({
     queryKey: ["poll", pollId],
     queryFn: () => getPollWithDetails(pollId, myUserId),
   });
 
   if (!poll) {
     return (
-      <View
-        className={`mx-3 mb-1 ${isMine ? "self-end" : "self-start"}`}
-        style={{
-          width: "85%",
-          maxWidth: BUBBLE_MAX_W,
-          paddingHorizontal: space.md,
-          paddingVertical: space.md,
-          borderWidth: FEED_BORDER,
-          borderColor: rule.soft,
-        }}
-      >
-        <ActivityIndicator size="small" color={feed.inkDim} />
-      </View>
+      <ChatCardPlaceholder
+        isMine={isMine}
+        state={isError ? "error" : isSuccess ? "gone" : "loading"}
+        onRetry={() => refetch()}
+        goneText="Deze poll bestaat niet meer."
+      />
     );
   }
 
@@ -5082,7 +5140,13 @@ function ChatPollCard({
       if (r === "voted" && poll!.user_id !== myUserId) {
         createNotification({ userId: poll!.user_id, actorId: myUserId, type: "vote_on_poll", pollId: poll!.id });
       }
+      if (r === "closed") toast.error("Deze poll is gesloten.");
       refetch();
+    } catch {
+      // Was stil: je tikte, er gebeurde niets, en je wist niet of het telde.
+      toast.error("Je stem kon niet bewaard worden.", {
+        action: { label: "Opnieuw", onPress: () => handleVote(optionId) },
+      });
     } finally {
       setVoting(false);
     }

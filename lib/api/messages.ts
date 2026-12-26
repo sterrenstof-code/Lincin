@@ -600,15 +600,20 @@ export async function deleteMessage(messageId: string): Promise<void> {
  * Bewerk de tekst van een eigen bericht.
  * We bewaren de bestaande recipient_payloads-sleutels maar vervangen de
  * plaintext door opnieuw te versleutelen voor alle huidige ontvangers.
+ *
+ * `existing` is de volledige ontsleutelde inhoud: de payload wordt in z'n
+ * geheel vervangen, dus wie alleen `{ text }` versleutelt, wist bij iedereen
+ * de bijlage, het album, de poll en het antwoord-op. Alleen `text` wijzigt.
  */
 export async function editMessage(
   messageId: string,
   chatId: string,
   newText: string,
-  senderId: string
+  senderId: string,
+  existing: MessageContent
 ): Promise<void> {
   const recipients = await getChatRecipients(chatId);
-  const content: MessageContent = { text: newText };
+  const content: MessageContent = { ...existing, text: newText };
   const payloads = encryptForRecipients(
     new TextEncoder().encode(JSON.stringify(content)),
     recipients

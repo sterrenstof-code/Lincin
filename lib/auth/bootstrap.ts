@@ -44,7 +44,27 @@ export type KeyStatus =
  *     dan wint de server; de lokale overschrijft hem niet. Ook niet stil
  *     door een nieuwe: dan zou je oude berichten kwijt zijn.
  */
-export async function bootstrapProfile(args: {
+export function bootstrapProfile(args: {
+  userId: string;
+  email: string;
+  preferredUsername?: string;
+}): Promise<BootstrapResult> {
+  // Eén tegelijk per account. Twee rondes naast elkaar (een tokenwissel of
+  // een tweede auth-event vlak na het inloggen) zagen bij een nieuw account
+  // allebei "nog geen profiel" en maakten elk een sleutelpaar: de ene zette
+  // zijn publieke sleutel op de server, de andere zijn privésleutel op het
+  // toestel. Bij de volgende start klopten ze niet en wiste de app de
+  // sleutel — zonder herstelcode, want die stap was nooit getoond.
+  const running = bootstrapping.get(args.userId);
+  if (running) return running;
+  const task = runBootstrap(args).finally(() => bootstrapping.delete(args.userId));
+  bootstrapping.set(args.userId, task);
+  return task;
+}
+
+const bootstrapping = new Map<string, Promise<BootstrapResult>>();
+
+async function runBootstrap(args: {
   userId: string;
   email: string;
   preferredUsername?: string;
@@ -56,8 +76,8 @@ export async function bootstrapProfile(args: {
   // niets terug, en dat kost minder dan erop wachten.
   const [
     { data: existing, error: selErr },
-    { data: row },
-    { count: passkeys },
+    { data: row, error: keyErr },
+    { count: passkeys, error: passkeyErr },
     loaded,
     owner,
   ] = await Promise.all([
@@ -76,6 +96,11 @@ export async function bootstrapProfile(args: {
     getIdentityOwner(),
   ]);
   if (selErr) throw selErr;
+  // Ook deze twee: een mislukte lezing is géén "geen kopie". Anders kreeg
+  // wie al een herstelcode had bij een haperend netwerk een nieuwe te zien,
+  // en maakte bewaren de opgeschreven code waardeloos.
+  if (keyErr) throw keyErr;
+  if (passkeyErr) throw passkeyErr;
 
   const legacyPrivkey: string | null = existing ? row?.privkey ?? null : null;
   const wrapped: string | null = existing ? row?.wrapped ?? null : null;

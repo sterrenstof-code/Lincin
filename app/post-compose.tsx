@@ -27,7 +27,7 @@ import { DesktopCompose } from "@/components/lincin/desktop/DesktopCompose";
 import { PhotoSlots } from "@/components/lincin/compose/PhotoSlots";
 import { PollEditor } from "@/components/lincin/compose/PollEditor";
 import { useIsDesktop } from "@/lib/lincin/desktop";
-import { prepareImageForUpload } from "@/lib/image-prep";
+import { prepareImagesForUpload } from "@/lib/image-prep";
 import { NieuwCatalogus } from "@/components/lincin/catalogus/schermen/NieuwCatalogus";
 import { NieuwDesktopEcht } from "@/components/lincin/catalogus/desktop/echt";
 import { useCatalogusDesktop } from "@/components/lincin/catalogus/desktop/weergave";
@@ -97,6 +97,7 @@ export function useCompose() {
   const [pollProposals, setPollProposals] = useState(false);
   const [preview, setPreview] = useState<LinkPreview | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [published, setPublished] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kept, setKept] = useState(false);
@@ -191,25 +192,44 @@ export function useCompose() {
    * `+ foto erbij` vult aan.
    */
   async function addPhotos() {
-    const room = MAX_PHOTOS - imageUris.length;
+    await pickPhotos(false);
+  }
+
+  /** Het ene beeld vervangen (de catalogus-opmaak toont er maar één). */
+  async function replacePhotos() {
+    await pickPhotos(true);
+  }
+
+  async function pickPhotos(replace: boolean) {
+    if (preparing) return;
+    const room = replace ? MAX_PHOTOS : MAX_PHOTOS - imageUris.length;
     if (room <= 0) return;
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.9,
-      allowsMultipleSelection: room > 1,
-      selectionLimit: room,
-      orderedSelection: true,
-    });
-    // Verkleind meteen bij het kiezen: wat in het vak staat is wat de
-    // bucket in gaat, en zes originelen van 10 MB uploaden duurt op 4G minuten.
-    const assets = result.canceled ? [] : (result.assets ?? []).filter((a) => !!a.uri);
-    const prepared = await Promise.all(
-      assets.map((a) => prepareImageForUpload(a.uri, { mimeType: a.mimeType, width: a.width, height: a.height })),
-    );
-    const picked = prepared.map((p) => p.uri);
-    if (picked.length) {
+    setError(null);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.9,
+        allowsMultipleSelection: room > 1,
+        selectionLimit: room,
+        orderedSelection: true,
+      });
+      // Verkleind meteen bij het kiezen: wat in het vak staat is wat de
+      // bucket in gaat, en zes originelen van 10 MB uploaden duurt op 4G minuten.
+      const assets = result.canceled ? [] : (result.assets ?? []).filter((a) => !!a.uri);
+      if (!assets.length) return;
+      // Zolang dit loopt staat het vak nog leeg; zonder deze stand tikte je
+      // opnieuw, of deelde je (met alleen een bijschrift) zonder de foto's.
+      setPreparing(true);
+      const prepared = await prepareImagesForUpload(assets);
+      const picked = prepared.map((p) => p.uri);
       // De soort blijft wat hij was: de fotobalk staat bij elke soort.
-      setImageUris((u) => [...u, ...picked].slice(0, MAX_PHOTOS));
+      setImageUris((u) => (replace ? picked : [...u, ...picked]).slice(0, MAX_PHOTOS));
+    } catch (e) {
+      // Op iOS laat één foto die niet uit iCloud komt de hele keuze mislukken;
+      // dat was een tik waarna niets gebeurde.
+      setError(humanizeError(e, "post-compose", "Die foto's konden niet geladen worden. Probeer het opnieuw."));
+    } finally {
+      setPreparing(false);
     }
   }
 
@@ -241,6 +261,7 @@ export function useCompose() {
   const filledOptions = pollOptions.map((o) => o.trim()).filter(Boolean);
   const canSubmit =
     !submitting &&
+    !preparing &&
     (kind === "foto"
       ? !!imageUri || !!caption.trim()
       : kind === "tekst"
@@ -313,7 +334,7 @@ export function useCompose() {
   const [panelW, setPanelW] = useState(0);
   const green = friendColor("green", scheme).fill;
 
-  return { audience: kind === "poll" ? null : audience, setAudience, audiences, audienceLabel, router, qc, t, scheme, myUserId, number, kind, setKind, title, setTitle, caption, setCaption, body, setBody, url, setUrl, hue, setHue, imageUri, setImageUri, imageUris, addPhotos, removePhoto, pollOptions, setPollOption, addPollOption, removePollOption, pollMulti, setPollMulti, pollAnon, setPollAnon, pollProposals, setPollProposals, preview, submitting, published, error, kept, fc, pickImage, keep, canSubmit, publish, slotImage, panelW, setPanelW, green, dirty };
+  return { audience: kind === "poll" ? null : audience, setAudience, audiences, audienceLabel, router, qc, t, scheme, myUserId, number, kind, setKind, title, setTitle, caption, setCaption, body, setBody, url, setUrl, hue, setHue, imageUri, setImageUri, imageUris, addPhotos, replacePhotos, preparing, removePhoto, pollOptions, setPollOption, addPollOption, removePollOption, pollMulti, setPollMulti, pollAnon, setPollAnon, pollProposals, setPollProposals, preview, submitting, published, error, kept, fc, pickImage, keep, canSubmit, publish, slotImage, panelW, setPanelW, green, dirty };
 }
 
 export type Compose = ReturnType<typeof useCompose>;

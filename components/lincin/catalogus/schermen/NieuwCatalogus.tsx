@@ -88,7 +88,7 @@ export function NieuwCatalogus({ c }: { c: Compose }) {
         kanDelen={c.canSubmit && !c.published}
         voorwerp={voorwerp}
         hoogte={soort === "foto" ? 400 : 260}
-        beeldKnop={soort === "foto" ? { tekst: c.imageUri ? "Kies een ander beeld" : "Kies een beeld", doe: c.addPhotos } : undefined}
+        beeldKnop={soort === "foto" ? { tekst: c.preparing ? "Bezig" : c.imageUri ? "Kies een ander beeld" : "Kies een beeld", doe: c.replacePhotos } : undefined}
         regels={regels}
         onderaan={
           <>

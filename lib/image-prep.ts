@@ -71,8 +71,12 @@ export async function prepareImageForUpload(
   const kind = kindOf(uri, mimeType);
   const original: PreparedImage = { uri, mimeType: mimeType ?? undefined, width: width ?? undefined, height: height ?? undefined };
   if (kind === "passthrough") return original;
-  // De kiezer kende de maat al en die is klein genoeg: niets te doen.
-  if (width && height && Math.max(width, height) <= maxDim) return original;
+  // De kiezer kende de maat al en die is klein genoeg: niets te doen. Behalve
+  // voor HEIC: dat moet altijd JPEG worden, ook klein. Chrome en Firefox
+  // tonen geen HEIC, en de beeldomzetter van Supabase slaat hem over — een
+  // iPhone-foto die klein genoeg bleef was op web een kapot beeld.
+  const known = !!width && !!height;
+  if (kind !== "heic" && known && Math.max(width!, height!) <= maxDim) return original;
 
   let mod: typeof import("expo-image-manipulator");
   try {
@@ -87,20 +91,40 @@ export async function prepareImageForUpload(
   } catch {
     return original;
   }
+  // Elk gerenderd beeld houdt een volle bitmap vast (tot ~100 MB bij 24 MP)
+  // tot het wordt vrijgegeven; wachten op de garbage collector is op een
+  // iPhone met zes foto's na elkaar te laat.
+  const rendered: { release(): void }[] = [];
   try {
-    const loaded = await ctx.renderAsync();
-    const w = loaded.width;
-    const h = loaded.height;
-    if (!w || !h || Math.max(w, h) <= maxDim) return { ...original, width: w || original.width, height: h || original.height };
+    let w = known ? width! : 0;
+    let h = known ? height! : 0;
+    if (!known) {
+      // Alleen als de kiezer de maat niet gaf: eerst decoderen om hem te weten.
+      const loaded = await ctx.renderAsync();
+      rendered.push(loaded);
+      w = loaded.width;
+      h = loaded.height;
+      if (!w || !h) return original;
+    }
+    const tooBig = Math.max(w, h) > maxDim;
+    if (!tooBig && kind !== "heic") return { ...original, width: w, height: h };
     // Alleen de langste kant vast; de andere rekent de omzetter mee.
-    ctx.resize(w >= h ? { width: maxDim } : { height: maxDim });
+    if (tooBig) ctx.resize(w >= h ? { width: maxDim } : { height: maxDim });
     const resized = await ctx.renderAsync();
+    rendered.push(resized);
     const png = kind === "png";
     const saved = await resized.saveAsync({ compress: quality, format: png ? SaveFormat.PNG : SaveFormat.JPEG });
     return { uri: saved.uri, mimeType: png ? "image/png" : "image/jpeg", width: saved.width, height: saved.height };
   } catch {
     return original;
   } finally {
+    for (const r of rendered) {
+      try {
+        r.release();
+      } catch {
+        // Al vrijgegeven: niets aan te doen.
+      }
+    }
     try {
       ctx.release();
     } catch {
@@ -110,10 +134,25 @@ export async function prepareImageForUpload(
 }
 
 /**
+ * Meerdere gekozen foto's, één voor één. Naast elkaar decodeerde een
+ * iPhone tot zes originelen van 12 à 48 megapixel tegelijk in het geheugen,
+ * en dan sluit iOS de app zonder melding — midden in het kiezen.
+ */
+export async function prepareImagesForUpload(
+  assets: { uri: string; mimeType?: string | null; width?: number | null; height?: number | null }[],
+): Promise<PreparedImage[]> {
+  const out: PreparedImage[] = [];
+  for (const a of assets) {
+    out.push(await prepareImageForUpload(a.uri, { mimeType: a.mimeType, width: a.width, height: a.height }));
+  }
+  return out;
+}
+
+/**
  * Wat voor beeld het is, op mime of anders op de extensie (of het type in
  * een `data:`-URI). Onbekend telt als foto: dat is wat een camera levert.
  */
-function kindOf(uri: string, mimeType?: string | null): "png" | "photo" | "passthrough" {
+function kindOf(uri: string, mimeType?: string | null): "png" | "heic" | "photo" | "passthrough" {
   const fromData = uri.startsWith("data:") ? uri.slice(5, uri.indexOf(";")) : "";
   const mime = (mimeType || fromData || "").toLowerCase();
   const ext = uri.match(/\.([a-zA-Z0-9]+)(?:\?.*)?$/)?.[1]?.toLowerCase() ?? "";
@@ -121,5 +160,6 @@ function kindOf(uri: string, mimeType?: string | null): "png" | "photo" | "passt
   if (mime === "image/gif" || ext === "gif") return "passthrough";
   if (mime === "image/svg+xml" || ext === "svg") return "passthrough";
   if (mime === "image/png" || ext === "png") return "png";
+  if (mime === "image/heic" || mime === "image/heif" || ext === "heic" || ext === "heif") return "heic";
   return "photo";
 }

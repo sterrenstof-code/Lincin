@@ -10,7 +10,7 @@ import { createNotification } from "./notifications";
 import { uniqueTopic } from "@/lib/supabase/channel";
 import { IMG, signedImageUrl, signedImageUrls } from "../media";
 import { uriToBytes } from "../crypto/file";
-import { uploadBody } from "../upload-body";
+import { sniffImageType, uploadBody } from "../upload-body";
 
 export type EntityType = "post" | "poll" | "call_plan" | "list";
 
@@ -23,8 +23,12 @@ export type EntityType = "post" | "poll" | "call_plan" | "list";
 const COMMENT_BUCKET = "posts";
 
 async function uploadCommentImage(userId: string, uri: string): Promise<string> {
+  const bytes = await uriToBytes(uri);
+  // De bytes beslissen: op web is de URI een `blob:` zonder extensie, en
+  // dan werd een gif een stilstaande "jpg".
+  const sniffed = sniffImageType(bytes);
   const match = uri.match(/\.([a-zA-Z0-9]+)(?:\?.*)?$/);
-  const ext = (match?.[1] ?? "jpg").toLowerCase();
+  const ext = sniffed?.ext ?? (match?.[1] ?? "jpg").toLowerCase();
   const safeExt = ["gif", "png", "webp", "jpeg", "jpg", "heic"].includes(ext) ? ext : "jpg";
   const type =
     safeExt === "gif" ? "image/gif"
@@ -38,7 +42,6 @@ async function uploadCommentImage(userId: string, uri: string): Promise<string> 
       ? (globalThis.crypto as any).randomUUID()
       : `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
   const path = `${userId}/comment-${unique}.${safeExt}`;
-  const bytes = await uriToBytes(uri);
   const blob = uploadBody(bytes, type);
   const { error } = await supabase.storage
     .from(COMMENT_BUCKET)

@@ -113,7 +113,17 @@ export function loadAttachmentUri(attachment: AttachmentInfo): Promise<string> {
       base64ToBytes(attachment.nonce_b64)
     );
     if (!plain) throw new Error("Decryptie faalde");
-    const uri = await bytesToDisplayUri(plain, attachment.mime_type, `att-${path.split("/").pop()}`);
+    // De naam krijgt in bytesToDisplayUri de extensie van het type (niet
+    // `.bin`), zodat iOS hem afspeelt en delen een bruikbaar bestand geeft.
+    // De cache sleutelt op het opslagpad, niet op de bestandsnaam, dus
+    // niets hoeft de oude `.bin`-namen terug te vinden; `clearDecrypted-
+    // Attachments` ruimt ze nog steeds op (alles met `att-`).
+    const uri = await bytesToDisplayUri(
+      plain,
+      attachment.mime_type,
+      `att-${path.split("/").pop()}`,
+      attachment.filename
+    );
     if (gen !== generation) {
       // Uitgelogd terwijl dit liep: niet bewaren, en meteen vrijgeven.
       release(uri);

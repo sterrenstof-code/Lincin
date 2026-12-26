@@ -18,6 +18,7 @@ import {
 } from "@/lib/api/events";
 import { color, friendColor, hueFor, useScheme, useThemeSpec, type Hue } from "@/lib/design/theme";
 import { sans, serif } from "@/lib/design/type";
+import { safeBack } from "@/lib/nav";
 import { useUnsavedGuard } from "@/lib/unsaved";
 import { usePageTitle } from "@/lib/page-title";
 import { prepareImageForUpload } from "@/lib/image-prep";
@@ -185,7 +186,9 @@ export default function EventCreateScreen() {
           qc.invalidateQueries({ queryKey: ["event", editId] }),
           qc.invalidateQueries({ queryKey: ["events", myUserId] }),
         ]);
-        router.replace(`/event/${editId}`);
+        // Terug naar de eventpagina waar je vandaan kwam: replace zette er
+        // een tweede kopie bovenop, en "terug" toonde dan de oude versie.
+        safeBack(router, `/event/${editId}`);
         return;
       }
       const created = await createEvent({

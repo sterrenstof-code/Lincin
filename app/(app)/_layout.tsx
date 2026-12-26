@@ -61,11 +61,14 @@ export default function AppLayout() {
   const qc = useQueryClient();
   const restoring = useIsRestoring();
 
+  // Op de gebruiker, niet op het sessie-object: dat is bij elke tokenwissel
+  // een nieuw object, en dan liep het opstarten telkens opnieuw.
+  const userId = session?.user.id;
   useEffect(() => {
-    if (!session) return;
+    if (!userId) return;
     runBootstrap();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session]);
+  }, [userId]);
 
   async function runBootstrap() {
     try {

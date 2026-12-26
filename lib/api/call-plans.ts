@@ -156,7 +156,13 @@ export async function getCallPlanWithDetails(
     // Tijdvakken op volgorde, zoals toen ze nog apart opgehaald werden.
     .order("starts_at", { referencedTable: "call_plan_slots" })
     .single();
-  if (error || !plan) return null;
+  // Geen rij (weg, of RLS) is `null`: de kaart zegt dan dat hij weg is.
+  // Een echte fout (netwerk, server) gooit, anders bleef de kaart draaien.
+  if (error) {
+    if (error.code === "PGRST116") return null;
+    throw error;
+  }
+  if (!plan) return null;
   const [details] = await withDetails([plan as unknown as CallPlanEmbedded]);
   return details ?? null;
 }

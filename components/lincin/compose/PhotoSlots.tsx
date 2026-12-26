@@ -95,10 +95,11 @@ export function PhotoSlots({
         }}
       >
         <Text numberOfLines={1} style={[bar, { flex: 1, minWidth: 0, color: color("ink", "inkDim") }]}>
-          {n > 1 ? `${two(current + 1)} / ${two(n)} · ${t.dropMany}` : t.dropMany}
+          {c.preparing ? "Bezig…" : n > 1 ? `${two(current + 1)} / ${two(n)} · ${t.dropMany}` : t.dropMany}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          {n > 1 ? <BarBtn label="−" onPress={() => { removePhoto(); setIdx(0); }} style={bar} /> : null}
+          {/* Vanaf één foto: een verkeerd gekozen enige foto kon je niet kwijt. */}
+          {n > 0 ? <BarBtn label="−" onPress={() => { removePhoto(current); setIdx(0); }} style={bar} /> : null}
           {n < MAX_PHOTOS ? <BarBtn label={`+ ${t.addPhoto}`} onPress={addPhotos} style={bar} /> : null}
         </View>
       </View>

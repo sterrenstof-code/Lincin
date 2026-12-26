@@ -1,0 +1,35 @@
+diff --git a/node_modules/expo-image-picker/build/ExponentImagePicker.web.js b/node_modules/expo-image-picker/build/ExponentImagePicker.web.js
+index 0aa82e1..860d690 100644
+--- a/node_modules/expo-image-picker/build/ExponentImagePicker.web.js
++++ b/node_modules/expo-image-picker/build/ExponentImagePicker.web.js
+@@ -91,8 +91,14 @@ function openFileBrowserAsync({ mediaTypes, capture = false, allowsMultipleSelec
+         input.addEventListener('change', async () => {
+             if (input.files?.length) {
+                 const files = allowsMultipleSelection ? input.files : [input.files[0]];
+-                const assets = await Promise.all(Array.from(files).map((file) => readFile(file, { base64 })));
+-                resolve({ canceled: false, assets });
++                // Lincin: één onleesbaar bestand liet de hele keuze stil mislukken
++                // (de fout viel buiten de belofte). Nu valt alleen dat bestand weg.
++                const read = await Promise.all(Array.from(files).map((file) => readFile(file, { base64 }).catch((e) => {
++                    console.warn('image-picker', e?.message ?? e);
++                    return null;
++                })));
++                const assets = read.filter(Boolean);
++                resolve(assets.length ? { canceled: false, assets } : { canceled: true, assets: null });
+             }
+             else {
+                 resolve({ canceled: true, assets: null });
+@@ -166,8 +172,12 @@ async function readFileAsBase64(file) {
+  * Reads a file and returns its data as an ImagePickerAsset.
+  * Handles both base64 and blob URL modes, and extracts metadata for images and videos.
+  */
++const LINCIN_EXT_TYPES = { heic: 'image/heic', heif: 'image/heif', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
+ async function readFile(targetFile, options) {
+-    const mimeType = targetFile.type;
++    // Lincin: een browser zonder HEIC-kennis (Windows, Firefox) geeft een
++    // iPhone-foto als '' of application/octet-stream door. Dan telt de extensie.
++    const ext = (targetFile.name.match(/\.([a-z0-9]+)$/i)?.[1] ?? '').toLowerCase();
++    const mimeType = /^(image|video)\//.test(targetFile.type) ? targetFile.type : LINCIN_EXT_TYPES[ext] ?? targetFile.type;
+     const baseUri = URL.createObjectURL(targetFile);
+     try {
+         let metadata;

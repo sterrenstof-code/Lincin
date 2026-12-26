@@ -59,12 +59,10 @@ export async function createGroupChat(
  * effectively orphans the chat for the other party but the row stays for
  * them. For groups, you're simply removed.
  */
-export async function leaveChat(chatId: string, myUserId: string): Promise<void> {
-  const { error } = await supabase
-    .from("chat_members")
-    .delete()
-    .eq("chat_id", chatId)
-    .eq("user_id", myUserId);
+export async function leaveChat(chatId: string, _myUserId?: string): Promise<void> {
+  // Via de server (0108): verlaat de eigenaar een groep, dan wordt wie het
+  // langst lid is eigenaar. Met een kale delete bleef de groep onbeheerd.
+  const { error } = await supabase.rpc("leave_chat", { p_chat: chatId });
   if (error) throw error;
 }
 
