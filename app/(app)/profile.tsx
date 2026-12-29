@@ -103,6 +103,8 @@ function YouMobile() {
           ["Sinds", String(since.getFullYear())],
         ]}
         ingangen={[
+          // Je foto en naam: meteen vanaf Jij, niet pas onderaan Instellingen.
+          { label: "Profiel en foto", rechts: "Bewerken →", open: () => router.push("/profile-edit") },
           { label: "Mijn lincs", rechts: pendingIn > 0 ? `${pendingIn} ${t.waitsForYou} →` : `${lincs} →`, nieuw: pendingIn > 0, open: () => router.push("/friends") },
           ...(eigen ? [{ label: "Mijn profiel", rechts: "Zoals lincs je zien →", open: () => router.push(eigen as never) }] : []),
           { label: "Thema en stand", rechts: `Catalogus · ${scheme === "dark" ? "Donker" : "Licht"} →`, open: () => router.push("/settings" as never) },
@@ -128,6 +130,8 @@ function YouMobile() {
         ]}
         themaStand={scheme === "dark" ? "Donker" : "Licht"}
         ingangen={[
+          // Je foto en naam: meteen vanaf Jij, niet pas onderaan Instellingen.
+          { label: "Profiel en foto", rechts: "Bewerken →", open: () => router.push("/profile-edit") },
           ...(eigen ? [{ label: "Mijn bijdragen", rechts: `${posts.data?.length ?? 0} →`, open: () => router.push(eigen as never) }] : []),
           { label: "Mijn lincs", rechts: pendingIn > 0 ? `${pendingIn} ${t.waitsForYou} →` : `${lincs} →`, open: () => router.push("/friends") },
           { label: "Thema en stand", rechts: "Catalogus →", open: () => router.push("/settings" as never) },
