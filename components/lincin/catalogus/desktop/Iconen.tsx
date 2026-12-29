@@ -3,9 +3,12 @@
  * van 1,5 in de kleur van de tekst, rechte uiteinden, geen vulling. Zo staan
  * de weergaven, de stand, ✳ en + even zwaar en even groot naast elkaar.
  * (Het hartje en de reactie in Delen volgen hetzelfde raster.)
+ *
+ * `leuk`, `reacties` en `doorsturen` zijn de knoppen onder de kop van het
+ * paneel: 18 groot, lijnen van 1,4 (ontwerp, Bijdrage open).
  */
 
-export type IcoonNaam = "wand" | "gloedraster" | "maan" | "zon" | "ster" | "plus";
+export type IcoonNaam = "wand" | "gloedraster" | "maan" | "zon" | "ster" | "plus" | "leuk" | "reacties" | "doorsturen";
 
 const PADEN: Record<IcoonNaam, React.ReactNode> = {
   wand: (
@@ -24,11 +27,14 @@ const PADEN: Record<IcoonNaam, React.ReactNode> = {
   ),
   ster: <path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6L6 18" />,
   plus: <path d="M12 4v16M4 12h16" />,
+  leuk: <path d="M12 20 3.5 11.5V7l3-3H9l3 3 3-3h2.5l3 3v4.5z" />,
+  reacties: <path d="M3.5 4.5h17v12H11l-4.5 4v-4h-3z" />,
+  doorsturen: <path d="M14 6l5.5 5.5L14 17M19.5 11.5h-15V19" />,
 };
 
-export function Icoon({ naam, maat = 22 }: { naam: IcoonNaam; maat?: number }) {
+export function Icoon({ naam, maat = 22, lijn = 1.5, vul }: { naam: IcoonNaam; maat?: number; lijn?: number; /** Gevuld, in deze kleur (lijn en vlak); anders alleen de lijn in de tekstkleur. */ vul?: string }) {
   return (
-    <svg aria-hidden="true" width={maat} height={maat} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="butt" strokeLinejoin="miter" style={{ flex: "none" }}>
+    <svg aria-hidden="true" width={maat} height={maat} viewBox="0 0 24 24" fill={vul ?? "none"} stroke={vul ?? "currentColor"} strokeWidth={lijn} strokeLinecap="butt" strokeLinejoin="miter" style={{ flex: "none", display: "block" }}>
       {PADEN[naam]}
     </svg>
   );

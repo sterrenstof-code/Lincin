@@ -51,7 +51,7 @@ export function EventsDesktop({ rijen, kop, maand, stand }: { rijen: EventRij[];
           <div
             className="grid scroll"
             // Drie rijen per scherm (ontwerp), elk minstens 230 hoog; meer schuift.
-            style={veel ? { gridAutoRows: "minmax(230px, calc((100vh - 118px) / 3))" } : { gridTemplateRows: "repeat(3,minmax(230px,1fr))" }}
+            style={veel ? { gridAutoRows: "minmax(230px, calc((100vh - 142px) / 3))" } : { gridTemplateRows: "repeat(3,minmax(230px,1fr))" }}
           >
             {rijen.map((e) => (
               <div key={e.id} style={{ background: "var(--g)", display: "grid", gridTemplateColumns: "200px minmax(0,1fr)", minHeight: 0, opacity: e.voorbij ? 0.55 : 1 }} data-meet="event">

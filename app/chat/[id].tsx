@@ -140,10 +140,13 @@ import { prepareImageForUpload } from "@/lib/image-prep";
 import { Bel, Kop as CatKop, Meer } from "@/components/lincin/catalogus/Kop";
 import { useCatalogusDesktop } from "@/components/lincin/catalogus/desktop/weergave";
 import ChatsScreen from "@/app/(app)/chats";
-import { Naad } from "@/components/lincin/catalogus/Vak";
 import { safeBack } from "@/lib/nav";
 import { Linc } from "@/components/lincin/catalogus/Voorwerp";
-import { hueKleur, lincKleur, tekst as catTekst, useCat } from "@/components/lincin/catalogus/stijl";
+import { hueKleur, kaartjeTekst as catKaartje, KOP_ZWEEF, lincKleur, tekst as catTekst, useCat } from "@/components/lincin/catalogus/stijl";
+import { Terugwijzer } from "@/components/lincin/catalogus/Pictogram";
+import { Citaat, DagRegel, NietVerzonden, ReactieKnop, ReageerKnop, Status as CatStatus, Tijd as CatTijd, Typt } from "@/components/lincin/catalogus/gesprek/Draad";
+import { AntwoordBalk, EmojiPaneel, NoemLijst, Schrijfbalk, VerwijderdBalk } from "@/components/lincin/catalogus/gesprek/Invoer";
+import { BerichtBlad } from "@/components/lincin/catalogus/gesprek/BerichtBlad";
 
 /**
  * De leesmaat van een gesprek.
@@ -435,6 +438,17 @@ export function ChatDetail({
   /** Een bijdrage die met het volgende bericht meegaat ("Bericht aan", lib/lincin/bijdrage-in-gesprek.ts). */
   const [klaarBijdrage, setKlaarBijdrage] = useState<PostRef | null>(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  /**
+   * Catalogus (ontwerp "Verwijderd, licht"): een verwijderd bericht
+   * verdwijnt meteen uit de draad, maar gaat pas na vijf seconden (of bij
+   * het verlaten van het gesprek) echt weg. Tot dan maakt "Ongedaan maken"
+   * het terug. `verborgen` houdt ook wat nog onderweg is naar de server.
+   */
+  const [verborgen, setVerborgen] = useState<ReadonlySet<string>>(() => new Set());
+  const [terugId, setTerugId] = useState<string | null>(null);
+  const terugRef = useRef<{ id: string; klok: ReturnType<typeof setTimeout> } | null>(null);
+  /** De hoogte van de schrijfbalk met wat erboven en eronder ligt: zoveel ruimte houdt de draad vrij. */
+  const [voetH, setVoetH] = useState(66);
   const inputRef = useRef<TextInput>(null);
   // Read receipts: last_read_at per user_id van andere chat-leden.
   const [otherMembersLastRead, setOtherMembersLastRead] = useState<Map<string, string>>(new Map());
@@ -1233,11 +1247,12 @@ export function ChatDetail({
     }
   }
 
-  async function onDeleteMessage(messageId: string) {
+  async function onDeleteMessage(messageId: string, stil = false) {
     try {
       await deleteMessage(messageId);
       setMessages((prev) => prev ? prev.filter((m) => m.id !== messageId) : prev);
-      toast.show("Bericht verwijderd.");
+      // Catalogus zegt het zelf al, met "Ongedaan maken" erbij.
+      if (!stil) toast.show("Bericht verwijderd.");
     } catch {
       // De bubbel blijft staan; zonder dit was dat het enige signaal.
       toast.error("Het bericht kon niet verwijderd worden.", {
@@ -1245,6 +1260,59 @@ export function ChatDetail({
       });
     }
   }
+
+  /** Catalogus: na het wachten echt verwijderen, en dan niet meer verbergen (mislukt: dan staat hij er weer). */
+  async function echtWeg(messageId: string) {
+    await onDeleteMessage(messageId, true);
+    setVerborgen((prev) => {
+      const n = new Set(prev);
+      n.delete(messageId);
+      return n;
+    });
+  }
+
+  function verwijderMetTerug(messageId: string) {
+    const vorige = terugRef.current;
+    if (vorige) {
+      clearTimeout(vorige.klok);
+      void echtWeg(vorige.id);
+    }
+    setVerborgen((prev) => new Set(prev).add(messageId));
+    setTerugId(messageId);
+    terugRef.current = {
+      id: messageId,
+      klok: setTimeout(() => {
+        terugRef.current = null;
+        setTerugId(null);
+        void echtWeg(messageId);
+      }, 5000),
+    };
+  }
+
+  function maakOngedaan() {
+    const t = terugRef.current;
+    if (!t) return;
+    clearTimeout(t.klok);
+    terugRef.current = null;
+    setTerugId(null);
+    setVerborgen((prev) => {
+      const n = new Set(prev);
+      n.delete(t.id);
+      return n;
+    });
+  }
+
+  // Het gesprek verlaten terwijl er nog iets terug kon: dan gaat het nu weg.
+  useEffect(
+    () => () => {
+      const t = terugRef.current;
+      if (!t) return;
+      clearTimeout(t.klok);
+      terugRef.current = null;
+      void deleteMessage(t.id).catch(() => {});
+    },
+    []
+  );
 
   async function onConfirmEdit(messageId: string, newText: string) {
     if (!myUserId || !id) return;
@@ -1722,9 +1790,14 @@ export function ChatDetail({
    * elke render — dus ook bij elke toetsaanslag — en een `FlatList` die
    * een nieuwe `data`-referentie krijgt gaat opnieuw aan het rekenen.
    */
+  /** De berichten in de draad: zonder wat net verwijderd is en nog terug kan (catalogus). */
+  const draad = useMemo(
+    () => (messages && verborgen.size > 0 ? messages.filter((m) => !verborgen.has(m.id)) : messages),
+    [messages, verborgen]
+  );
   const reversedMessages = useMemo(
-    () => (messages ? [...messages].reverse() : EMPTY_MESSAGES),
-    [messages]
+    () => (draad ? [...draad].reverse() : EMPTY_MESSAGES),
+    [draad]
   );
 
   const t2 = useT();
@@ -1792,6 +1865,8 @@ export function ChatDetail({
    */
   const pill = spec.id === "modern";
   const catalogus = spec.layout === "catalogus";
+  /** Catalogus op de telefoon: kop en schrijfbalk van glas zweven over de draad. */
+  const zweef = catalogus && !embedded;
   const cat = useCat();
   /**
    * Magazine (de omslag): de vakjes met een haarlijn in plaats van inkt, het
@@ -1839,15 +1914,15 @@ export function ChatDetail({
       setSelectedMsgId(null);
     },
     remove: (messageId) => {
-      onDeleteMessage(messageId);
+      // Catalogus: eerst weg uit de draad, met vijf seconden om het terug te halen.
+      if (catalogus) verwijderMetTerug(messageId);
+      else onDeleteMessage(messageId);
       setSelectedMsgId(null);
     },
     quotePress: (messageId) => {
-      const msgs = messages ?? [];
-      const idx = msgs.findIndex((m) => m.id === messageId);
-      if (idx !== -1) {
-        // data is reversed, dus de inverted index = msgs.length - 1 - idx
-        const invertedIdx = msgs.length - 1 - idx;
+      // De lijst staat omgekeerd: zoek de plek in wat hij echt toont.
+      const invertedIdx = reversedMessages.findIndex((m) => m.id === messageId);
+      if (invertedIdx !== -1) {
         listRef.current?.scrollToIndex({ index: invertedIdx, animated: true, viewPosition: 0.5 });
       }
     },
@@ -1898,7 +1973,7 @@ export function ChatDetail({
     ({ item, index }: ListRenderItemInfo<DecryptedMessage>) => {
       // data is reversed: index 0 = nieuwste bericht
       // "prev" (ouder) = index+1, "next" (nieuwer) = index-1
-      const reversed = messages ?? [];
+      const reversed = draad ?? [];
       const prev = index < reversed.length - 1 ? reversed[reversed.length - 2 - index] : null;
       const next = index > 0 ? reversed[reversed.length - index] : null;
       const isMine = item.sender_id === myUserId;
@@ -1947,7 +2022,7 @@ export function ChatDetail({
       );
     },
     [
-      messages,
+      draad,
       myUserId,
       chat,
       myLastId,
@@ -1963,6 +2038,44 @@ export function ChatDetail({
       rowActions,
     ]
   );
+
+  /**
+   * Catalogus: lang drukken (of tikken op web) opent een blad van glas met
+   * reacties en alleen de handelingen die bij dít bericht kunnen — dezelfde
+   * voorwaarden als de balk onder de bubbel in de andere thema's.
+   */
+  const gekozenMsg = catalogus && selectedMsgId ? (messages ?? []).find((m) => m.id === selectedMsgId) ?? null : null;
+  const catBerichtBlad = () => {
+    const m = gekozenMsg;
+    const live = !!m && !m.id.startsWith("optimistic-") && !failedMessages.has(m.id);
+    const mijn = !!m && m.sender_id === myUserId;
+    const lid = m ? chat?.members.find((x) => x.id === m.sender_id) : null;
+    const naam = mijn ? "Jij" : (lid?.display_name ?? lid?.username ?? "Onbekend");
+    const text = m?.content?.text;
+    return (
+      <BerichtBlad
+        open={!!m && live}
+        sluit={() => setSelectedMsgId(null)}
+        kop={m ? `Bericht · ${mijn ? "jij" : naam} · ${hhmm(m.created_at)}` : "Bericht"}
+        mijnReacties={m ? (reactionsByMessage.get(m.id) ?? EMPTY_REACTIONS).filter((r) => r.mine).map((r) => r.emoji) : []}
+        alleEmoji={CHAT_EMOJIS}
+        onReageer={(e) => m && rowActions.toggleReaction(m.id, e)}
+        onAntwoord={
+          m && live
+            ? () =>
+                rowActions.reply({
+                  messageId: m.id,
+                  senderName: naam,
+                  previewText: text ? text.slice(0, 80) : m.content?.attachment ? `[${m.content.attachment.type}]` : "…",
+                })
+            : undefined
+        }
+        onKopieer={text ? () => rowActions.copy(text) : undefined}
+        onBewerk={mijn && live && !!text && !m?.content?.poll_id && !m?.content?.call_plan_id ? () => rowActions.edit(m!.id, text) : undefined}
+        onVerwijder={mijn && live ? () => rowActions.remove(m!.id) : undefined}
+      />
+    );
+  };
 
   const onPressHeaderTitle = useCallback(() => {
     if (!chat || !myUserId) return;
@@ -2016,16 +2129,21 @@ export function ChatDetail({
           /* Catalogus (ontwerp 07): pijl terug, het beeld van de ander, het
              kaartje (gesprek, sinds wanneer jullie lincs zijn, het slot) en
              ⋯ naar het profiel of de groepsinfo. */
-          <View style={{ display: embedded ? "none" : "flex" }}>
+          /* Op de telefoon een kop van glas die over de draad zweeft (ontwerp
+             "Gesprek, licht"): elke knop een eigen vak, de berichten schuiven
+             er wazig onderdoor. Eén persoon zonder foto: de initiaal op de
+             plaatshouder. */
+          <View style={embedded ? { display: "none" } : { position: "absolute", left: 0, right: 0, top: 0, zIndex: 4 }}>
             <CatKop
+              glas
               links="terug"
               onLinks={() => safeBack(router, "/(app)/chats")}
               avatar={
                 <Linc
                   maat={36}
-                  letterMaat={12}
+                  letterMaat={13}
                   beeld={headerAvatarUrl}
-                  kleur={chat?.type === "group" ? hueKleur("green") : lincKleur(chat ? otherMember(chat, myUserId ?? "")?.id : null)}
+                  kleur={chat?.type === "group" ? hueKleur("green") : null}
                   initiaal={(title || "?").slice(0, 1).toUpperCase()}
                 />
               }
@@ -2043,7 +2161,6 @@ export function ChatDetail({
                 </>
               }
             />
-            <Naad />
           </View>
         ) : spec.layout === "bento" ? (
           /* Modern (WIJZIGINGEN-2.2 §1): geen kader maar een tegel met de
@@ -2224,7 +2341,8 @@ export function ChatDetail({
             style={
               spec.layout === "bento"
                 ? { flexGrow: 0, marginTop: 8, marginHorizontal: 6 }
-                : { flexGrow: 0, marginTop: 8, marginHorizontal: 18, borderWidth: BORDER, borderColor: line(), backgroundColor: color("paper2") }
+                : // Catalogus: onder de zwevende kop, niet erachter.
+                  { flexGrow: 0, marginTop: catalogus ? KOP_ZWEEF + 8 : 8, marginHorizontal: 18, borderWidth: BORDER, borderColor: line(), backgroundColor: color("paper2") }
             }
             contentContainerStyle={
               spec.layout === "bento"
@@ -2334,7 +2452,19 @@ export function ChatDetail({
                  * heeft een maat — dezelfde als elders in de app.
                  */
               contentContainerStyle={
-                embedded
+                zweef
+                  ? // Catalogus op de telefoon: de rijen dragen zelf hun marge van 12, 8 ertussen.
+                    // De lijst staat omgekeerd: `paddingTop` ligt onderaan, onder de zwevende
+                    // schrijfbalk; `paddingBottom` bovenaan, onder de kop van glas.
+                    {
+                      paddingTop: voetH + 10,
+                      paddingBottom: (mentioned.length > 0 ? 0 : KOP_ZWEEF) + 10,
+                      gap: 8,
+                      width: "100%",
+                      maxWidth: THREAD_WIDTH,
+                      alignSelf: "center",
+                    }
+                  : embedded
                   ? // Desktop (model 3e): de draad over de hele kolom, 18/24
                     // rondom; de bubbels houden zelf hun leesmaat.
                     { paddingVertical: 18, paddingHorizontal: 24, gap: 10, width: "100%" }
@@ -2409,6 +2539,12 @@ export function ChatDetail({
                 </>
               }
               renderItem={renderItem}
+              // Catalogus: wie typt staat onder het nieuwste bericht, in de draad zelf.
+              ListHeaderComponent={
+                catalogus && typing.size > 0 ? (
+                  <Typt tekst={typingLabel(typing)} kleur={lincKleur(typing.keys().next().value ?? null)} />
+                ) : null
+              }
               ListEmptyComponent={
                 <View className="py-16 items-center">
                   <View className="bg-paper-soft p-6 max-w-[280px]">
@@ -2424,7 +2560,7 @@ export function ChatDetail({
             />
           )}
 
-          {typing.size > 0 && (
+          {typing.size > 0 && !catalogus && (
             <View style={{ paddingHorizontal: 18, paddingVertical: 4 }}>
               <Text style={[lincinType.asideSmall, { color: color("ink", "inkDim") }]}>
                 {typingLabel(typing)}
@@ -2432,13 +2568,13 @@ export function ChatDetail({
             </View>
           )}
 
-          {/* Emoji autocomplete (:naam → emoji) */}
-          {emojiList && emojiList.length > 0 && (
+          {/* Emoji autocomplete (:naam → emoji); catalogus: in de schrijfbalk */}
+          {emojiList && emojiList.length > 0 && !catalogus && (
             <EmojiStrook lijst={emojiList} onKies={applyEmoji} />
           )}
 
-          {/* Mention autocomplete */}
-          {mentionList && mentionList.length > 0 && (
+          {/* Mention autocomplete (catalogus: een blad van glas in de schrijfbalk, zie daar) */}
+          {mentionList && mentionList.length > 0 && !catalogus && (
             <View className="px-3 pb-1">
               <View className="bg-paper overflow-hidden">
                 {mentionList.map((m, i) => (
@@ -2506,7 +2642,7 @@ export function ChatDetail({
               onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
               style={{
                 position: "absolute",
-                bottom: 90,
+                bottom: zweef ? voetH + 12 : 90,
                 right: 16,
                 zIndex: 10,
                 width: 40,
@@ -2536,7 +2672,23 @@ export function ChatDetail({
               kop. De rollen zijn nu omgedraaid: `shell` is de balk, en wat
               erin zit (het tekstveld) draagt `shell-soft`.
           */}
-          <View style={pill ? { paddingBottom: 4 } : { borderTopWidth: BORDER, borderTopColor: line(), backgroundColor: color("paper") }}>
+          <View
+            style={
+              catalogus
+                ? // Catalogus: de balk ligt over de onderkant van de draad (de draad houdt `voetH` vrij).
+                  zweef
+                  ? { marginTop: -voetH, zIndex: 3 }
+                  : null
+                : pill
+                  ? { paddingBottom: 4 }
+                  : { borderTopWidth: BORDER, borderTopColor: line(), backgroundColor: color("paper") }
+            }
+            onLayout={zweef ? (e) => {
+              const h = Math.round(e.nativeEvent.layout.height);
+              setVoetH((v) => (v === h ? v : h));
+            } : undefined}
+          >
+            {catalogus && emojiList && emojiList.length > 0 ? <EmojiStrook lijst={emojiList} onKies={applyEmoji} /> : null}
             {/* De inhoud van de balk volgt dezelfde maat; het vlak eronder
                 loopt wél door tot de rand, want dat is de bodem van het
                 scherm en geen kolom. */}
@@ -2573,8 +2725,23 @@ export function ChatDetail({
                 </View>
               </ComposerInset>
             )}
+            {/* Catalogus: iemand noemen, een blad van glas boven de balk. */}
+            {catalogus && mentionList && mentionList.length > 0 ? (
+              <NoemLijst
+                rijen={mentionList.map((m) => {
+                  const lid = chat?.members.find((x) => x.username === m.username);
+                  return { naam: m.display, gebruiker: m.username, beeld: m.avatarUrl, kleur: lid ? lincKleur(lid.id) : null };
+                })}
+                onKies={applyMention}
+              />
+            ) : null}
+            {/* Catalogus: net verwijderd, nog terug te halen. */}
+            {catalogus && terugId ? <VerwijderdBalk onOngedaan={maakOngedaan} /> : null}
             {/* Reply preview bar */}
-            {replyTo && (
+            {replyTo && catalogus ? (
+              <AntwoordBalk naam={replyTo.senderName} tekst={replyTo.previewText} onStop={() => setReplyTo(null)} />
+            ) : null}
+            {replyTo && !catalogus && (
               <ComposerInset style={{ paddingTop: space.md }}>
                 {/* Zelfde citaatvorm als in de bubbel: rode kantlijn, geen
                     blauw. Deze balk staat op het donkere composer-vlak. */}
@@ -2659,8 +2826,8 @@ export function ChatDetail({
               />
             ) : null}
 
-            {/* Emoji picker panel */}
-            {showEmojiPicker && (
+            {/* Emoji picker panel (catalogus: onder de balk, zie daar) */}
+            {showEmojiPicker && !catalogus && (
               <View
                 className="bg-paper-soft border-b border-line-paper"
                 style={{ height: 200 }}
@@ -2687,35 +2854,28 @@ export function ChatDetail({
 
             {catalogus && !recording ? (
             /**
-             * Catalogus: de invoer van het ontwerp (ook het paneel op desktop):
-             * één veld met een rand van 1 inkt op de kaart, + en ☺ ervoor
-             * zonder eigen kader (als icoon, niet als letter: een glyph zit
-             * niet in het midden van zijn regel, een icoon wel), en rechts "Stuur" in inkt zodra er iets te
-             * sturen is; leeg de microfoon voor een spraakbericht.
+             * Catalogus: de schrijfbalk van glas (ontwerp "Gesprek, licht"):
+             * + en ☺ als vakken van 48 × 64 (inkt zolang hun paneel open
+             * staat), het veld zonder rand, en Stuur van 64 in de
+             * accentkleur. Leeg staat daar de microfoon, voor een
+             * spraakbericht. Het emojipaneel schuift eronder open.
              */
-            <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6, paddingHorizontal: 12, paddingVertical: 12, backgroundColor: cat.kaart }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Bijlage toevoegen"
-                onPress={() => setAttachMenuOpen((v) => !v)}
-                disabled={sending}
-                style={({ pressed }) => [{ width: 44, height: 48, alignItems: "center", justifyContent: "center", backgroundColor: attachMenuOpen ? cat.inkt : "transparent" }, pressed && AUX_PRESSED]}
-              >
-                <Ionicons name="add" color={attachMenuOpen ? cat.tekstOpInkt : cat.inkt} size={22} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Emoji"
-                onPress={() => {
-                  setShowEmojiPicker((v) => !v);
-                  if (!showEmojiPicker) inputRef.current?.blur();
-                  else inputRef.current?.focus();
-                }}
-                style={({ pressed }) => [{ width: 44, height: 48, alignItems: "center", justifyContent: "center" }, pressed && AUX_PRESSED]}
-              >
-                <Ionicons name="happy-outline" color={cat.inkt} size={22} />
-              </Pressable>
-              <View style={{ flex: 1, minWidth: 0, minHeight: 48, justifyContent: "center", paddingHorizontal: 12, paddingVertical: 13, borderWidth: 1, borderColor: cat.inkt, backgroundColor: cat.kaart }}>
+            <>
+            <Schrijfbalk
+              plusOpen={attachMenuOpen}
+              onPlus={() => setAttachMenuOpen((v) => !v)}
+              emojiOpen={showEmojiPicker}
+              onEmoji={() => {
+                setShowEmojiPicker((v) => !v);
+                if (!showEmojiPicker) inputRef.current?.blur();
+                else inputRef.current?.focus();
+              }}
+              kanSturen={!!draft.trim()}
+              bezig={sending}
+              onStuur={onSend}
+              onSpraak={startRecording}
+              uit={sending}
+              veld={
                 <TextInput
                   ref={inputRef}
                   value={draft}
@@ -2723,7 +2883,8 @@ export function ChatDetail({
                   onKeyPress={onComposerKeyPress}
                   onFocus={() => setShowEmojiPicker(false)}
                   onContentSizeChange={(e) => setInputH(e.nativeEvent.contentSize.height)}
-                  placeholder={sending ? "Bezig met versturen…" : `Schrijf een bericht aan ${title}`}
+                  accessibilityLabel="Schrijf een bericht"
+                  placeholder={sending ? "Bezig met versturen…" : "Schrijf een bericht"}
                   placeholderTextColor={cat.tekstTweede}
                   multiline
                   numberOfLines={Platform.OS === "web" ? 1 : undefined}
@@ -2732,34 +2893,23 @@ export function ChatDetail({
                     ...catTekst(15),
                     lineHeight: 20,
                     paddingVertical: 0,
+                    paddingHorizontal: 0,
                     color: cat.inkt,
                     height: Math.min(140, Math.max(20, inputH)),
-                    ...(Platform.OS === "web" ? ({ outlineWidth: 0, outlineStyle: "none" } as object) : null),
+                    ...(Platform.OS === "web" ? ({ outlineWidth: 0, outlineStyle: "none", resize: "none" } as object) : null),
                   }}
                 />
-              </View>
-              {draft.trim() || sending ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Bericht versturen"
-                  onPress={onSend}
-                  disabled={sending || !draft.trim()}
-                  style={({ pressed }) => [{ height: 48, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", backgroundColor: cat.inkt, opacity: sending ? 0.5 : 1 }, pressed && AUX_PRESSED]}
-                >
-                  <Text style={[catTekst(10, 500), { letterSpacing: 1, textTransform: "uppercase", color: cat.tekstOpInkt }]}>{sending ? "Bezig" : "Stuur"}</Text>
-                </Pressable>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Spraakbericht opnemen"
-                  onPress={startRecording}
-                  disabled={sending}
-                  style={({ pressed }) => [{ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: cat.inkt }, pressed && AUX_PRESSED]}
-                >
-                  <Ionicons name="mic-outline" color={cat.inkt} size={22} />
-                </Pressable>
-              )}
-            </View>
+              }
+            />
+            {showEmojiPicker ? (
+              <EmojiPaneel
+                emoji={CHAT_EMOJIS}
+                onKies={(emoji) => {
+                  setDraft((d) => d + emoji);
+                }}
+              />
+            ) : null}
+            </>
             ) : magBar && !recording ? (
             /**
              * De schrijfbalk van de omslag (Gesprek Voorbeeld): één balk van
@@ -3279,6 +3429,7 @@ export function ChatDetail({
             </Pressable>
           </Pressable>
         </Modal>
+        {catalogus ? catBerichtBlad() : null}
         {slepen ? (
           <View
             pointerEvents="none"
@@ -3637,8 +3788,13 @@ const ThreadRow = memo(function ThreadRow({
    * scheiding is een lijn (DESIGN.md §4), en het woord staat
    * erin zoals een rubriek in zijn band.
    */
+  // Catalogus (ontwerp "Gesprek, licht"): de dag en de nieuwe berichten als
+  // kaartjesregel van 28 in het midden, zonder lijnen.
+  const catRij = spec.layout === "catalogus";
   const unreadSep =
-    unreadCount !== null ? (
+    unreadCount !== null && catRij ? (
+      <DagRegel accent tekst={`${unreadCount} ${unreadCount === 1 ? t2.newMsg : t2.newMsgs}`} />
+    ) : unreadCount !== null ? (
       <View
         accessibilityRole="header"
         className="flex-row items-center"
@@ -3653,7 +3809,9 @@ const ThreadRow = memo(function ThreadRow({
         <View style={{ flex: 1, height: 2, backgroundColor: color("red") }} />
       </View>
     ) : null;
-  const dateSepOnly = showDateSep ? (
+  const dateSepOnly = showDateSep && catRij ? (
+    <DagRegel tekst={formatChatDate(item.created_at)} />
+  ) : showDateSep ? (
     <View
       className="flex-row items-center"
       style={{ marginVertical: space.lg, gap: space.md }}
@@ -3737,7 +3895,8 @@ const ThreadRow = memo(function ThreadRow({
   }
 
   return (
-    <View style={{ marginTop: showSenderGap ? 8 : 0 }}>
+    // Catalogus: de lijst zet 8 tussen de rijen; binnen een groep 4.
+    <View style={{ marginTop: catRij ? (showSenderGap ? 0 : -4) : showSenderGap ? 8 : 0 }}>
       {dateSep}
       <MessageBubble
         msg={item}
@@ -3874,6 +4033,9 @@ const MessageBubble = memo(function MessageBubble({
   // ── Swipe-to-reply (rechts) via RNGH — werkt correct binnen FlatList ────
   const swipeX = useRef(new Animated.Value(0)).current;
   const swipeTriggered = useRef(false);
+  // Hoe ver de bubbel meeschuift en waar het antwoord begint (catalogus: allebei 52).
+  const veegMax = catalogus ? 52 : 72;
+  const veegDrempel = catalogus ? 52 : 56;
   const springBack = () =>
     Animated.spring(swipeX, { toValue: 0, useNativeDriver: true, friction: 6 }).start();
 
@@ -3885,9 +4047,9 @@ const MessageBubble = memo(function MessageBubble({
       swipeTriggered.current = false;
     })
     .onUpdate((e) => {
-      const x = Math.min(Math.max(e.translationX, 0), 72);
+      const x = Math.min(Math.max(e.translationX, 0), veegMax);
       swipeX.setValue(x);
-      if (x >= 56 && !swipeTriggered.current) {
+      if (x >= veegDrempel && !swipeTriggered.current) {
         swipeTriggered.current = true;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         onReply?.();
@@ -3938,9 +4100,9 @@ const MessageBubble = memo(function MessageBubble({
         else if (dx > 10) richting = "x";
         return;
       }
-      const x = Math.min(Math.max(dx, 0), 72);
+      const x = Math.min(Math.max(dx, 0), veegMax);
       swipeX.setValue(x);
-      if (x >= 56 && !swipeTriggered.current) {
+      if (x >= veegDrempel && !swipeTriggered.current) {
         swipeTriggered.current = true;
         navigator.vibrate?.(10);
         onReplyRef.current?.();
@@ -3962,7 +4124,183 @@ const MessageBubble = memo(function MessageBubble({
     };
     // springBack en swipeTriggered horen bij deze rij en veranderen niet.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [swipeX]);
+  }, [swipeX, veegMax, veegDrempel]);
+
+  if (catalogus) {
+    /**
+     * Catalogus (ontwerp "Gesprek, licht"): de bubbel ten hoogste 270 breed
+     * met 10/12 binnenmarge en tekst van 15/1,35; die van de ander een
+     * kaart, de jouwe inkt (ook als hij niet verzonden is). In een groep de
+     * linc van 28 en de naam boven het eerste bericht van een reeks. Onder
+     * het bericht één regel: de reacties (of een lege lach) en de tijd; onder
+     * je eigen laatste de status. Vegen naar rechts: de rij schuift 52 op en
+     * links verschijnt de antwoordpijl.
+     */
+    const tekstKleur = isMine ? cat.tekstOpInkt : cat.inkt;
+    const kaal = emojiOnly && !hasAttachment && !content?.reply && !content?.place;
+    const inGroep = isGroup && !isMine;
+    const nu = Date.now() - new Date(msg.created_at).getTime() < 60_000;
+    const wanneer = nu ? "nu" : hhmm(msg.created_at);
+    const st = footer?.status ?? null;
+    const statusTekst =
+      !st || st.kind === "failed"
+        ? null
+        : st.kind === "sending"
+          ? "Verzenden…"
+          : st.kind === "sent"
+            ? `Verzonden · ${wanneer}`
+            : st.kind === "delivered"
+              ? `Aangekomen · ${wanneer}`
+              : `Gelezen · ${st.at ?? wanneer}`;
+    const tijd = footer?.time && !statusTekst ? footer.time : null;
+    const toonRegel = !failed && (reactions.length > 0 || !!tijd || !!msg.edited_at || (!isMine && !!footer));
+    const tekstStijl = [
+      catTekst(15, 400, 1.35),
+      { color: tekstKleur },
+      Platform.OS === "web" ? ({ overflowWrap: "anywhere", wordBreak: "break-word" } as object) : null,
+    ];
+    const bubbel = (
+      <Pressable
+        onLongPress={onLongPress}
+        onPress={failed && onRetry ? onRetry : Platform.OS === "web" ? onSelect : undefined}
+        delayLongPress={300}
+        // @ts-ignore — onContextMenu is een web-only prop voor rechtermuisknop
+        onContextMenu={Platform.OS === "web" ? (e: any) => { e.preventDefault(); onSelect?.(); } : undefined}
+        style={[
+          { maxWidth: 270, minWidth: 0, opacity: pending ? 0.65 : 1 },
+          kaal ? null : { backgroundColor: isMine || failed ? cat.inkt : cat.kaart },
+          kaal || hasAttachment ? null : { paddingVertical: 10, paddingHorizontal: 12 },
+        ]}
+      >
+        {content === null ? (
+          <Text style={[catTekst(13, 400, 1.35), { fontStyle: "italic", color: tekstKleur, opacity: 0.72 }]}>
+            {msg.pendingRekey ? "Wordt ontsleuteld…" : "🔒 Niet leesbaar op dit toestel — nieuw toestel? Koppel het via je profiel."}
+          </Text>
+        ) : (
+          <>
+            {content.reply ? (
+              <View style={hasAttachment ? { paddingTop: 10, paddingHorizontal: 12 } : null}>
+                <Citaat
+                  naam={content.reply.senderName}
+                  tekst={content.reply.previewText}
+                  mijn={isMine}
+                  onPress={() => onReplyQuotePress?.(content.reply!.messageId)}
+                />
+              </View>
+            ) : null}
+            {content.album && content.album.length > 1 ? (
+              <AlbumView album={content.album} />
+            ) : hasAttachment ? (
+              <AttachmentView attachment={content.attachment!} isMine={isMine} />
+            ) : null}
+            {content.place ? (
+              <Pressable accessibilityRole="link" accessibilityLabel={`Plek: ${content.place.label ?? placeCoords(content.place)}`} onPress={() => openPlace(content.place!)} style={{ width: 240 }}>
+                <Place place={content.place.label || "Plek"} coords={placeCoords(content.place)} height={130} hue={hueFor(msg.sender_id)} />
+              </Pressable>
+            ) : null}
+            {hasText ? (
+              <View style={hasAttachment ? { paddingHorizontal: 12, paddingVertical: 8 } : null}>
+                <MentionsText
+                  text={content.text!}
+                  isMine={isMine}
+                  style={kaal ? [{ fontSize: 40, lineHeight: 44 }] : tekstStijl}
+                  mentionStyle={{ ...catTekst(15, 600), color: tekstKleur }}
+                  linkStyle={{ color: tekstKleur, textDecorationLine: "underline" }}
+                />
+              </View>
+            ) : null}
+          </>
+        )}
+      </Pressable>
+    );
+    const regel = toonRegel ? (
+      <View style={{ flexDirection: "row", alignItems: "center", columnGap: 12, alignSelf: isMine ? "flex-end" : "flex-start" }}>
+        {reactions.length > 0
+          ? reactions.map((r) => (
+              <ReactieKnop
+                key={r.emoji}
+                sleutel={msg.id}
+                emoji={r.emoji}
+                aantal={r.count}
+                vanMij={r.mine}
+                a11y={who.chip(r) as Record<string, unknown>}
+                onPress={() => onToggleReaction(r.emoji)}
+                onLongPress={() => onReactionLongPress?.(r.emoji, r.userIds)}
+              />
+            ))
+          : !isMine && onSelect
+            ? <ReageerKnop onPress={onSelect} />
+            : null}
+        {tijd ? <CatTijd tekst={tijd} /> : null}
+        {msg.edited_at ? <CatTijd tekst="Bewerkt" /> : null}
+      </View>
+    ) : null;
+    const kolom = (
+      <View style={{ flexShrink: 1, minWidth: 0, rowGap: 4, alignItems: isMine ? "flex-end" : "flex-start" }}>
+        {inGroep && showSenderHeader ? (
+          <Text
+            numberOfLines={1}
+            accessibilityRole="link"
+            accessibilityLabel={`Profiel van ${senderName ?? "Onbekend"}`}
+            onPress={senderUsername ? openSender : undefined}
+            style={[catKaartje, { color: cat.inkt }]}
+          >
+            {senderName ?? "Onbekend"}
+          </Text>
+        ) : null}
+        {content?.postRef ? <PostRefCard postRef={content.postRef} isMine={isMine} /> : null}
+        {bubbel}
+        {regel}
+        {statusTekst ? <CatStatus tekst={statusTekst} /> : null}
+        {failed ? <NietVerzonden onOpnieuw={onRetry} /> : null}
+      </View>
+    );
+    return (
+      <View style={{ alignSelf: "stretch" }}>
+        {/* De antwoordpijl, links in een vak van 40; zichtbaar naarmate je veegt. */}
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 12,
+            top: "50%",
+            marginTop: -20,
+            width: 40,
+            height: 40,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: swipeX.interpolate({ inputRange: [0, veegDrempel], outputRange: [0, 1] }),
+          }}
+        >
+          <Terugwijzer kleur={cat.inkt} />
+        </Animated.View>
+        <SwipeWrap gesture={Platform.OS !== "web" ? panGesture : null}>
+          <Animated.View
+            ref={bubbleRef}
+            style={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              justifyContent: isMine ? "flex-end" : "flex-start",
+              columnGap: 8,
+              paddingHorizontal: 12,
+              transform: [{ translateX: swipeX }],
+            }}
+          >
+            {inGroep ? (
+              showSenderHeader ? (
+                <Pressable accessibilityRole="link" accessibilityLabel={`Profiel van ${senderName ?? "Onbekend"}`} disabled={!senderUsername} onPress={openSender}>
+                  <Linc maat={28} letterMaat={11} beeld={senderAvatarUrl} kleur={lincKleur(msg.sender_id)} initiaal={(senderName ?? "?").trim().charAt(0).toUpperCase() || "?"} />
+                </Pressable>
+              ) : (
+                <View style={{ width: 28 }} />
+              )
+            ) : null}
+            {kolom}
+          </Animated.View>
+        </SwipeWrap>
+      </View>
+    );
+  }
 
   return (
     <View

@@ -652,6 +652,18 @@ export const CATALOGUS = {
     dimlaag: "rgba(20,18,16,.45)",
     schaduw: "rgba(20,18,16,.35)",
     kaartLand: "#DDDBD4",
+    /** Kop en tabbalk zweven: hun naden laten de inhoud erachter wazig zien. */
+    glas: "rgba(255,255,255,.5)",
+    /** Een blad over het scherm (de reacties). */
+    bladGlas: "rgba(255,255,255,.7)",
+    bladDim: "rgba(20,18,16,.3)",
+    /** Een lijn binnen het blad, en de draad onder antwoorden. */
+    haarlijn: "rgba(20,18,16,.1)",
+    draad: "rgba(20,18,16,.22)",
+    /** Een vakje in een emojirij. */
+    emojiVak: "rgba(255,255,255,.4)",
+    /** Knoppen en labels op een foto of video. */
+    beeldGlas: "rgba(237,236,232,.66)",
   },
   dark: {
     vlak: "#1B1A18",
@@ -668,6 +680,13 @@ export const CATALOGUS = {
     dimlaag: "rgba(0,0,0,.62)",
     schaduw: "rgba(0,0,0,.6)",
     kaartLand: "#2E2C29",
+    glas: "rgba(12,11,10,.5)",
+    bladGlas: "rgba(43,41,38,.7)",
+    bladDim: "rgba(0,0,0,.4)",
+    haarlijn: "rgba(255,255,255,.12)",
+    draad: "rgba(255,255,255,.25)",
+    emojiVak: "rgba(255,255,255,.08)",
+    beeldGlas: "rgba(27,26,24,.66)",
   },
   /** De kleuren van een linc, in vaste volgorde. Tekst erop is altijd #141210. */
   linc: ["#C1724E", "#8A9273", "#6E8A97", "#C9B77F", "#A9503F", "#DDEE3C", "#34C47A"],
@@ -1032,8 +1051,12 @@ function storedTheme(): LincinTheme | null {
 
 let preference: ThemePreference = initialPreference();
 let scheme: Scheme = preference === "system" ? systemScheme() : preference;
-/** Wie nooit een thema koos, krijgt modern (0071). */
-export const DEFAULT_THEME: LincinTheme = "modern";
+/**
+ * Wie nooit een thema koos, krijgt catalogus (Tom, 30 dec 2026: de app
+ * richt zich nu eerst op deze vorm; wisselen kan nog in Instellingen).
+ * Tot dan was het modern (0071).
+ */
+export const DEFAULT_THEME: LincinTheme = "catalogus";
 let theme: LincinTheme = storedTheme() ?? DEFAULT_THEME;
 /**
  * Heeft de gebruiker op dít toestel zelf een thema gekozen? (2.2 §6)

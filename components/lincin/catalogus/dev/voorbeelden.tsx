@@ -11,6 +11,8 @@ import { HomeView, type HomeHandelingen, type HomeStuk } from "../schermen/HomeV
 import { BijdrageView, type BijdrageDoe, type Reactie } from "../schermen/BijdrageView";
 import { EventsView, GesprekkenView, JijView, LincsView, MeldingenView, type Hoofd } from "../schermen/LijstViews";
 import { GroepView } from "../schermen/GroepView";
+import { FeedLijst, type FeedRij } from "../schermen/FeedLijst";
+import { ReactiesBladView } from "../schermen/ReactiesBlad";
 import { EventView } from "../schermen/EventView";
 import { Blad, BladRegel, BladTekst } from "../Blad";
 
@@ -733,4 +735,100 @@ export const VOORBEELDEN: Record<string, Voorbeeld> = {
       <HomeView regels={HOME_KOP} stukken={homeStukken(true)} nieuweMeldingen={2} ongelezen hartjesStand opgetild={null} doe={HOME_DOE} />
     ),
   },
+  /** De feed in één kolom (ontwerp "app vanuit de code"). */
+  "20-feed": {
+    hoogte: 844,
+    render: () => (
+      <FeedLijst
+        regels={[
+          { label: "Nieuw", waarde: "3 bijdragen" },
+          { label: "Laatst", waarde: "Mie · [tijd]" },
+          { label: "Straks", waarde: "[eerstvolgende event]" },
+        ]}
+        rijen={FEED_RIJEN}
+        nieuweMeldingen={2}
+        ongelezen
+        doe={{ open: niets, leuk: niets, dubbel: niets, reacties: niets, doorsturen: niets, meer: niets, profiel: niets, meldingen: niets, nieuw: niets, tab: niets }}
+      />
+    ),
+  },
+  "21-reacties": {
+    hoogte: 844,
+    render: () => (
+      <FeedLijst
+        regels={[
+          { label: "Nieuw", waarde: "3 bijdragen" },
+          { label: "Laatst", waarde: "Mie · [tijd]" },
+          { label: "Straks", waarde: "[eerstvolgende event]" },
+        ]}
+        rijen={FEED_RIJEN}
+        nieuweMeldingen={2}
+        ongelezen
+        laag={
+          <ReactiesBladView
+            totaal={4}
+            laden={false}
+            reacties={REACTIES}
+            isOpen={() => true}
+            zetOpen={niets}
+            meer={null}
+            antwoordNaam={null}
+            invoer=""
+            doe={{ sluit: niets, kies: niets, leuk: niets, antwoord: niets, stopAntwoord: niets, tekst: niets, voegToe: niets, stuur: niets }}
+          />
+        }
+        doe={{ open: niets, leuk: niets, dubbel: niets, reacties: niets, doorsturen: niets, meer: niets, profiel: niets, meldingen: niets, nieuw: niets, tab: niets }}
+      />
+    ),
+  },
 };
+
+const REACTIES: Reactie[] = [
+  { id: "r1", naam: "[naam]", tijd: "[tijd]", tekst: "Sante he vanuit Spanje!", linc: { kleur: null, initiaal: "?" }, antwoord: false, hartjes: 2, vindIkLeuk: true },
+  { id: "r2", naam: "Toysman de creator", tijd: "[tijd]", tekst: "Sante!", linc: { kleur: "#6E8A97", initiaal: "T" }, antwoord: true, hartjes: 1, vindIkLeuk: false },
+  { id: "r3", naam: "Mie", tijd: "[tijd]", tekst: "@toysman [antwoord van Mie]", linc: { kleur: "#34C47A", initiaal: "M" }, antwoord: true, hartjes: 0, vindIkLeuk: false },
+  { id: "r4", naam: "johanna.coysman", tijd: "[tijd]", tekst: "[reactie]", linc: { kleur: "#DDEE3C", initiaal: "J" }, antwoord: false, hartjes: 0, vindIkLeuk: false },
+];
+
+const FEED_RIJEN: FeedRij[] = [
+  {
+    id: "mie",
+    voorwerp: <Foto b={330} h={396} beeld={BEELD.drank} />,
+    foto: true,
+    linc: { kleur: "#34C47A", initiaal: "M" },
+    regels: [
+      { label: "Wie", waarde: "Mie" },
+      { label: "Soort", waarde: "foto" },
+      { label: "Datum", waarde: "18 okt" },
+    ],
+    label: "Foto van Mie",
+    vindIkLeuk: false,
+    leukbaar: true,
+    reacties: 2,
+    gelikedDoor: { naam: "johanna.coysman", rest: 1 },
+    wie: "Mie",
+    gebruiker: null,
+    bijschrift: "[bijschrift]",
+    eigen: false,
+  },
+  {
+    id: "johanna",
+    voorwerp: <Foto b={330} h={396} beeld={BEELD.kamer} />,
+    foto: true,
+    linc: { kleur: "#DDEE3C", initiaal: "J" },
+    regels: [
+      { label: "Wie", waarde: "johanna.coysman" },
+      { label: "Soort", waarde: "foto" },
+      { label: "Datum", waarde: "[datum]" },
+    ],
+    label: "Foto van johanna.coysman: Herfst",
+    vindIkLeuk: true,
+    leukbaar: true,
+    reacties: 0,
+    gelikedDoor: { naam: "jou", rest: 0 },
+    wie: "johanna.coysman",
+    gebruiker: null,
+    bijschrift: "Herfst",
+    eigen: false,
+  },
+];

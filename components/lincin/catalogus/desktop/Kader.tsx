@@ -51,7 +51,7 @@ export function Meldingen({ nav, los = false }: { nav: KaderNav; los?: boolean }
   );
 }
 
-/** Wat er nieuw is op een tabblad: het aantal op een blokje in de accentkleur, zoals de meldingen. */
+/** Wat er nieuw is op een tabblad van het blad: het aantal op een blokje in de accentkleur, zoals de meldingen. */
 function Teller({ n }: { n?: number }) {
   if (!n) return null;
   return (
@@ -59,6 +59,12 @@ function Teller({ n }: { n?: number }) {
       {n > 99 ? "99+" : n}
     </span>
   );
+}
+
+/** In de bovenbalk: na een tabblad met iets nieuws een vierkantje van 6 in de accentkleur, zonder aantal (ontwerp). */
+function NieuwTeken({ n }: { n?: number }) {
+  if (!n) return null;
+  return <span key={n} className="nieuwteken" aria-label={`${n} nieuw`} />;
 }
 
 export function Kop({ actief, nav, knop, helder }: { actief: Tab | null; nav: KaderNav; knop: ReactNode; helder: boolean }) {
@@ -77,7 +83,7 @@ export function Kop({ actief, nav, knop, helder }: { actief: Tab | null; nav: Ka
         {TABS.map(([k, n]) => (
           <a key={k} aria-current={actief === k ? "page" : undefined} {...klikbaar(() => nav.tab(k))}>
             {n}
-            <Teller n={nav.tellers[k]} />
+            <NieuwTeken n={nav.tellers[k]} />
           </a>
         ))}
       </nav>

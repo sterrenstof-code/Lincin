@@ -272,6 +272,8 @@ function paneelInhoud(b: Bijdrage, router: ReturnType<typeof useRouter>, stuk?: 
   return {
     wie: p ? b.naam : (stuk?.wie ?? ""),
     wieGebruiker: p ? p.author?.username : stuk?.wieGebruiker,
+    wieLinc: card ? { beeld: card.avatarUrl, kleur: lincKleur(card.authorId), initiaal: card.initial } : undefined,
+    bijschrift: card?.caption || undefined,
     soort: card ? soortVan(card) : (stuk?.soort ?? ""),
     titel: card ? titelVan(card) : (stuk?.titel ?? ""),
     datum: card ? datumVan(card) : (stuk?.datum ?? ""),

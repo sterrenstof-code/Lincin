@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { Text, type GestureResponderEvent, type TextProps } from "react-native";
+import { Text, type GestureResponderEvent, type StyleProp, type TextProps, type TextStyle } from "react-native";
 
 import { openProfile } from "@/lib/lincin/desktop";
 import { openExternal } from "@/lib/safe-url";
@@ -72,6 +72,8 @@ export function MentionsText({
   mineClass,
   otherClass,
   isMine,
+  mentionStyle,
+  linkStyle,
   ...rest
 }: {
   text: string;
@@ -79,6 +81,10 @@ export function MentionsText({
   mineClass?: string;
   otherClass?: string;
   isMine?: boolean;
+  /** Een eigen vorm voor @namen (catalogus: 600 in de tekstkleur van de bubbel, ook in donker). */
+  mentionStyle?: StyleProp<TextStyle>;
+  /** Een eigen vorm voor links. */
+  linkStyle?: StyleProp<TextStyle>;
 } & TextProps) {
   const parts = tokenize(text);
   /**
@@ -103,7 +109,8 @@ export function MentionsText({
             }}
             accessibilityRole="link"
             accessibilityLabel={`Profiel van @${part.value}`}
-            className={mentionClass}
+            className={mentionStyle ? undefined : mentionClass}
+            style={mentionStyle}
           >
             @{part.value}
           </Text>
@@ -114,7 +121,8 @@ export function MentionsText({
               e?.stopPropagation?.();
               openUrl(part.value);
             }}
-            className={urlClass}
+            className={linkStyle ? undefined : urlClass}
+            style={linkStyle}
           >
             {part.value}
           </Text>

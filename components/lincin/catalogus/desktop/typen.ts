@@ -94,6 +94,10 @@ export type PaneelReageerder = {
 export type PaneelInhoud = {
   wie: string;
   wieGebruiker?: string | null;
+  /** Het vierkant van wie: zijn foto, of zijn kleur met zijn initiaal (de kop van de lade). */
+  wieLinc?: { beeld?: string | null; kleur: string | null; initiaal: string };
+  /** Het bijschrift, onder "Geliked door …" in de lade: "**Wie** bijschrift". */
+  bijschrift?: string;
   soort: string;
   titel: string;
   datum: string;

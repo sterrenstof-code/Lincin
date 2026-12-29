@@ -127,7 +127,7 @@ addEventListener('pointerdown',function(){r.classList.remove('kbd');},true);})()
   }
   var t = localStorage.getItem('lincin-thema');
   // Kleur is vervallen (0081): een oud bewaard 'kleur' telt als geen keuze.
-  if (t !== 'magazine' && t !== 'modern' && t !== 'catalogus') t = 'modern';
+  if (t !== 'magazine' && t !== 'modern' && t !== 'catalogus') t = 'catalogus';
   var r = document.documentElement;
   r.classList.toggle('dark', p === 'dark');
   r.dataset.theme = p;

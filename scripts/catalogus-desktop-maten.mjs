@@ -110,7 +110,7 @@ function controleer({ staat, schaal }) {
     if (ti.right > f.left + t) fout.push(`titel over de foto (${Math.round(ti.right)} > ${Math.round(f.left)})`);
     if (kn.left < f.right - t) fout.push("knoppen over de foto");
     if (f.bottom > st.top + t) fout.push("foto over de strook");
-    if (f.top < 56 - t) fout.push("foto onder de kop");
+    if (f.top < 72 - t) fout.push("foto onder de kop");
     const titel = document.querySelector('[data-meet="lichtbak-titel"] .T');
     if (titel.scrollWidth > titel.clientWidth + t) fout.push("titel loopt zijwaarts over");
   }
@@ -167,7 +167,7 @@ function controleer({ staat, schaal }) {
     for (const e of stukvlak.querySelectorAll('[data-meet="bijdrage-foto"], [data-meet="bijdrage-tekst"], [data-meet="bijdrage-onder"]')) {
       const er = R(e);
       if (er.left < sv.left - t || er.right > sv.right + t) fout.push("bijdrage: stuk breder dan het vlak");
-      if (e.dataset.meet === "bijdrage-foto" && er.height > vh - 56 - 58 - 96 + t) fout.push("bijdrage: foto hoger dan het vlak");
+      if (e.dataset.meet === "bijdrage-foto" && er.height > vh - 72 - 66 - 96 + t) fout.push("bijdrage: foto hoger dan het vlak");
     }
     if (stukvlak.scrollWidth > stukvlak.clientWidth + t) fout.push("bijdrage: vlak loopt zijwaarts over");
     const kolom = R(document.querySelector('[data-meet="paneel"]'));

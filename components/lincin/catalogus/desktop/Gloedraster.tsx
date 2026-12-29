@@ -56,8 +56,9 @@ export function Gloedraster({
               <span>{p.soort}</span>
             </span>
             <span className="obj">
+              {/* Geen stapel of "1 / 3" in het raster (ontwerp): alleen de foto. */}
               <Pic
-                stuk={p}
+                stuk={{ beeld: p.beeld, voorwerp: p.voorwerp }}
                 b={maat(p).b}
                 h={maat(p).h}
                 meet="foto"

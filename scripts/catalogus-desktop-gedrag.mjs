@@ -422,11 +422,8 @@ try {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
 
-    // ---- naar de pagina van de bijdrage: de open foto en de titel in het paneel ----
-    for (const [hoe, doe] of [
-      ["de open foto", async () => klik(page, `[data-meet="stuk"][data-id="${id}"] [data-meet="foto"]`)],
-      ["de titel in het paneel", async () => klik(page, '[data-meet="naarpagina"]')],
-    ]) {
+    // ---- naar de pagina van de bijdrage: de open foto (het paneel heeft sinds het ontwerp van dec 2026 geen titel meer) ----
+    for (const [hoe, doe] of [["de open foto", async () => klik(page, `[data-meet="stuk"][data-id="${id}"] [data-meet="foto"]`)]]) {
       await page.goto(`${BASE}/dev/catalogus-desktop/${w}-dicht`);
       await wacht(page);
       await page.click(`[data-meet="stuk"][data-id="${id}"]`);
@@ -493,9 +490,8 @@ try {
     await page.fill('[data-meet="bewerkformulier"] input', "Nieuwe titel");
     await page.click('[data-meet="bewerkformulier"] button[type="submit"]');
     await page.waitForTimeout(100);
-    const titelNa = await page.textContent('[data-meet="paneel-titel"] .T');
     const formWeg = await page.evaluate(() => !document.querySelector('[data-meet="bewerk"]'));
-    noteer(w, "Bewaar: nieuwe titel in het paneel, formulier weg", titelNa === "Nieuwe titel" && formWeg, titelNa ?? "");
+    noteer(w, "Bewaar: formulier weg", formWeg);
     await klik(page, '[data-meet="eigenknop"]');
     await page.click('[data-meet="eigenmenu"] [role="menuitem"]:last-child');
     await page.waitForTimeout(1100);

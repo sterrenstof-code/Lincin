@@ -1,8 +1,11 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode, type Ref } from "react";
 import { ScrollView, View, type ScrollViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCat } from "./stijl";
+
+/** Kop en voet zweven over de inhoud (glas); de inhoud schuift eronder door. */
+export type Zwevend = { boven: number; onder: number };
 
 /**
  * Het kader van een catalogusscherm: kop bovenaan, inhoud, en onderaan de
@@ -30,6 +33,8 @@ export function Scherm({
   laag,
   children,
   scrollProps,
+  zwevend,
+  scrollRef,
 }: {
   kop: ReactNode;
   voet?: ReactNode;
@@ -37,10 +42,39 @@ export function Scherm({
   laag?: ReactNode;
   children: ReactNode;
   scrollProps?: Omit<ScrollViewProps, "children">;
+  zwevend?: Zwevend;
+  scrollRef?: Ref<ScrollView>;
 }) {
   const c = useCat();
   const vast = useContext(VastCtx);
   const insets = useSafeAreaInsets();
+  if (zwevend) {
+    const boven = <View style={{ position: "absolute", left: 0, right: 0, top: 0, zIndex: 4 }}>{kop}</View>;
+    const onder = voet ? <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 3 }}>{voet}</View> : null;
+    const inhoud = { paddingTop: zwevend.boven, paddingBottom: zwevend.onder };
+    if (vast) {
+      return (
+        <View testID="scherm" style={{ width: "100%", height: vast.hoogte, backgroundColor: c.vlak, position: "relative", overflow: "hidden" }}>
+          <View style={[{ flex: 1, minHeight: 0 }, inhoud]}>{children}</View>
+          {boven}
+          {onder}
+          {laag}
+        </View>
+      );
+    }
+    return (
+      <View testID="scherm" style={{ flex: 1, backgroundColor: c.vlak, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+        <View style={{ flex: 1, position: "relative", overflow: "hidden" }}>
+          <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={[{ flexGrow: 1 }, inhoud]} keyboardShouldPersistTaps="handled" {...scrollProps}>
+            {children}
+          </ScrollView>
+          {boven}
+          {onder}
+          {laag}
+        </View>
+      </View>
+    );
+  }
   if (vast) {
     return (
       <View testID="scherm" style={{ width: "100%", height: vast.hoogte, backgroundColor: c.vlak, flexDirection: "column", position: "relative" }}>
@@ -54,7 +88,7 @@ export function Scherm({
   return (
     <View testID="scherm" style={{ flex: 1, backgroundColor: c.vlak, paddingTop: insets.top, paddingBottom: insets.bottom }}>
       {kop}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" {...scrollProps}>
+      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" {...scrollProps}>
         {children}
       </ScrollView>
       {voet}

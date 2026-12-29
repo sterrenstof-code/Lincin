@@ -26,13 +26,15 @@ export const VERLOOP_FOTO = "cubic-bezier(.2,.8,.2,1)";
 export const VERLOOP_PANEEL = "cubic-bezier(.3,.7,.25,1)";
 
 export const CSS = `
-.cd{--g:${L.vlak};--seam:${L.naad};--card:${L.kaart};--k:${L.inkt};--onk:${L.tekstOpInkt};--dim:${L.label};--two:${L.tekstTweede};--ph:${L.plaatshouder};--acc:${L.accent};--gevaar:${L.gevaar};--table:#141210}
-.cd[data-stand=donker]{--g:${D.vlak};--seam:${D.naad};--card:${D.kaart};--k:${D.inkt};--onk:${D.tekstOpInkt};--dim:${D.label};--two:${D.tekstTweede};--ph:${D.plaatshouder};--gevaar:${D.gevaar};--table:#000000}
+.cd{--g:${L.vlak};--seam:${L.naad};--card:${L.kaart};--k:${L.inkt};--onk:${L.tekstOpInkt};--dim:${L.label};--two:${L.tekstTweede};--ph:${L.plaatshouder};--acc:${L.accent};--gevaar:${L.gevaar};--table:#141210;--glas:rgba(255,255,255,.7);--lijn:rgba(20,18,16,.1);--gids:rgba(20,18,16,.22)}
+.cd[data-stand=donker]{--g:${D.vlak};--seam:${D.naad};--card:${D.kaart};--k:${D.inkt};--onk:${D.tekstOpInkt};--dim:${D.label};--two:${D.tekstTweede};--ph:${D.plaatshouder};--gevaar:${D.gevaar};--table:#000000;--glas:rgba(43,41,38,.7);--lijn:rgba(255,255,255,.12);--gids:rgba(255,255,255,.25)}
 .cd{position:relative;width:100%;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:var(--seam);color:var(--k);font-family:${FAMILIE};font-size:15px;line-height:normal;text-align:left;-webkit-font-smoothing:auto}
 .cd *,.cd *::before,.cd *::after{box-sizing:border-box}
 /* Alleen de bovenbalk, boven een pagina zonder desktopvorm (KolomKop); het menu mag eronder uitsteken. */
 .cd.kolomkop{height:auto;flex:none;overflow:visible;z-index:20}
 .cd a{color:inherit;text-decoration:none;cursor:pointer}
+/* Een link onder de muis: de kleur van gevaar (ontwerp). */
+.cd a:hover{color:var(--gevaar)}
 .cd button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
 .cd input{font:inherit;color:inherit;margin:0;border-radius:0;outline:none}
 .cd input::placeholder{color:var(--two);opacity:1}
@@ -51,12 +53,9 @@ export const CSS = `
 .cd .pic{display:block;position:relative;flex:none;overflow:hidden;background:var(--ph)}
 .cd .pic>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cd .pic>.ding{position:absolute;left:0;top:0;transform-origin:0 0}
-/* Een album: de foto op een stapel van twee, "1 / 4" rechtsboven en een streepje per foto onderaan. */
+/* Een album: de foto op een stapel van twee en "1 / 4" rechtsboven. */
 .cd .pic.stapel{box-shadow:4px -4px 0 -1px color-mix(in srgb,var(--k) 38%,transparent),8px -8px 0 -2px color-mix(in srgb,var(--k) 18%,transparent)}
 .cd .pic>.album{position:absolute;right:6px;top:6px;z-index:1;display:flex;align-items:center;gap:5px;padding:4px 7px;background:rgba(20,18,16,.72);color:#fff;font-size:11px;font-weight:600;line-height:1;letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cd .pic>.album-strepen{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:1;display:flex;gap:4px;padding:3px 5px;background:rgba(20,18,16,.32)}
-.cd .pic>.album-strepen>span{width:12px;height:3px;background:rgba(255,255,255,.5)}
-.cd .pic>.album-strepen>span.aan{background:#fff}
 .cd .kleine-acties{display:flex;gap:14px}
 .cd .kleine-acties button{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;min-height:28px}
 .cd .sq{flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#141210;overflow:hidden}
@@ -89,8 +88,8 @@ export const CSS = `
 .cd .panel{background:var(--card);color:var(--k);display:flex;flex-direction:column;min-height:0;height:100%}
 /* Een reactie, zoals op Instagram: naam vet vóór de tekst, klein eronder wat je ermee kunt, rechts een hartje. */
 .cd .cm{display:flex;align-items:flex-start;gap:12px;padding:10px 12px 10px 20px;position:relative}
-/* Een antwoord: ingesprongen tot onder de tekst van zijn reactie. */
-.cd .cm.antwoord{padding-left:64px;padding-top:2px}
+/* Een antwoord: ingesprongen tot onder de tekst van zijn reactie, met een lijn van 2 op x 35 die de draad toont. */
+.cd .cm.antwoord{padding-left:64px;padding-top:2px;background:linear-gradient(var(--gids),var(--gids)) 35px 0/2px 100% no-repeat}
 .cd .cm-tekst{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 .cd .cm-naam{font-weight:600;margin-right:6px}
 .cd .cm-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:4px;font-size:12px;color:var(--dim)}
@@ -109,6 +108,7 @@ export const CSS = `
 .cd .wielijst .wie[role=button]:hover{background:var(--g)}
 /* Onderaan in het paneel klappen de kiezer en de lijst naar boven open. */
 .cd .kiezer.op{top:auto;bottom:100%;left:0;margin:0 0 4px}
+.cd .kiezer.onder{left:0}
 .cd .wielijst.op{top:auto;bottom:100%;left:20px;margin:0 0 4px}
 /* Bij een reactie: onder het hartje, rechts uitgelijnd. "+" zoekt in alle emoji. */
 .cd .kiezer.rechts{left:auto;right:0}
@@ -127,7 +127,9 @@ export const CSS = `
 .cd .field{flex:1;height:44px;border:1px solid var(--k);background:var(--card);padding:0 12px}
 .cd label>.field{flex:none}
 .cd textarea.field{height:auto;min-height:96px;padding:10px 12px;line-height:1.5;resize:vertical;font:inherit;color:inherit;border-radius:0;outline:none}
-.cd .drawer{position:fixed;top:0;right:0;bottom:0;width:${PANEEL}px;z-index:40;box-shadow:-30px 0 60px rgba(20,18,16,.18);animation:cd-slide .42s ${VERLOOP_PANEEL}}
+/* De lade: glas over de pagina, geen schaduw (ontwerp "Bijdrage open"). */
+.cd .drawer{position:fixed;top:0;right:0;bottom:0;width:${PANEEL}px;z-index:40;background:var(--glas);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border-left:1px solid rgba(255,255,255,.3);animation:cd-slide .42s ${VERLOOP_PANEEL}}
+.cd .drawer .panel{background:transparent}
 .cd .drawer.weg{animation:none;transform:translateX(100%);transition:transform .36s ${VERLOOP_PANEEL}}
 .cd .scrim{position:fixed;left:0;top:0;bottom:0;right:${PANEEL}px;z-index:39;cursor:pointer;background:none;border:0}
 @keyframes cd-slide{from{transform:translateX(100%)}to{transform:none}}
@@ -148,6 +150,7 @@ export const CSS = `
 .cd .naarlink:hover{text-decoration:underline;text-underline-offset:4px}
 .cd .naarpagina:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
 .cd .pijlen{position:fixed;left:14px;bottom:16px;z-index:41;display:flex;gap:2px;animation:cd-rise .3s .35s both}
+.cd .pijlen .ib{background:var(--card)}
 .cd .scrim.opfoto{cursor:zoom-in}.cd .scrim.oplink{cursor:pointer}
 
 /* een tekst als artikel (de bijdragepagina) */
@@ -160,6 +163,24 @@ export const CSS = `
 .cd .artikel .lijf p.na-wit{margin-top:1.65em}
 .cd .artikel .lijf p.eerste::first-letter{initial-letter:2;-webkit-initial-letter:2;font-weight:300;margin-right:.12em}
 .cd .artikel .slot{display:inline-block;width:.42em;height:.42em;margin-left:.4em;background:var(--k);vertical-align:.08em}
+
+/* de kop van de lade: het vierkant van wie, het kaartje, "01 van 08" en sluiten */
+.cd .ladekop{height:76px;flex:none;display:flex;align-items:center;gap:12px;padding:0 6px 0 20px;position:relative}
+.cd .ladekop .eigenmenu{top:66px}
+
+/* meteen onder de kop: Leuk, reacties, Stuur door, en "Geliked door …" met het bijschrift */
+.cd .acties{flex:none;display:flex;flex-direction:column;border-top:1px solid var(--lijn);border-bottom:1px solid var(--lijn)}
+.cd .actierij{height:44px;display:flex;align-items:center;padding:0 10px}
+.cd .pa{height:44px;padding:0 10px;flex:none;display:flex;align-items:center;gap:7px;font-size:10px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;line-height:1.7}
+.cd .actietekst{padding:0 20px 14px;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.4}
+.cd .actietekst b,.cd .actietekst .gelikt b{font-weight:600}
+.cd .actietekst .gelikt{font-size:14px;line-height:1.4;padding:0}
+.cd .actietekst .wielijst{left:0}
+
+/* onderaan: het invoerveld zonder rand over de volle hoogte, en een knop in de accentkleur */
+.cd .invoerbalk{height:64px;flex:none;align-items:stretch;border-top:1px solid var(--lijn);position:relative}
+.cd .invoerbalk>input{flex:1;min-width:0;border:0;background:transparent;padding:0 20px}
+.cd .verstuur{width:96px;flex:none;background:var(--acc);color:#141210;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;line-height:1.7}
 
 /* het menu van je eigen bijdrage (⋯ in het paneel) */
 .cd .eigenmenu{position:absolute;right:6px;top:52px;width:260px;z-index:3;background:var(--card);color:var(--k);box-shadow:0 24px 60px rgba(20,18,16,.28);display:flex;flex-direction:column}
@@ -251,6 +272,9 @@ export const CSS = `
 .cd .ster.nieuw::after{content:"";position:absolute;inset:0;border:2px solid var(--acc);animation:cd-ping 1.6s ${VERLOOP_FOTO} 3;pointer-events:none}
 .cd .ster .aantal{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;animation:cd-rise .3s ${VERLOOP_FOTO}}
 @keyframes cd-ping{0%{opacity:.9;transform:scale(1)}80%,100%{opacity:0;transform:scale(1.35,1.6)}}
+
+/* in de bovenbalk: iets nieuw op een tabblad, een vierkantje van 6 zonder aantal */
+.cd .nieuwteken{width:6px;height:6px;flex:none;background:var(--acc);animation:cd-rise .3s ${VERLOOP_FOTO}}
 
 .cd .tel{min-width:20px;height:20px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;background:var(--acc);color:#fff;font-size:12px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;animation:cd-rise .3s ${VERLOOP_FOTO}}
 

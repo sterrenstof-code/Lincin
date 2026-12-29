@@ -46,9 +46,10 @@ export function voorwerpMaat(card: CardPost): Maat {
   return kaleLink(card) ? { b: b.b, h: Math.round(b.h * KALE_LINK) } : b;
 }
 
-export function CardVoorwerp({ card, plek }: { card: CardPost; plek: Plek }) {
+export function CardVoorwerp({ card, plek, fotoMaat }: { card: CardPost; plek: Plek; fotoMaat?: Maat }) {
   const m = card.media;
-  const foto = FOTO[plek];
+  // De feed geeft een foto de breedte van het scherm mee (min 60, verhouding 5:6).
+  const foto = fotoMaat ?? FOTO[plek];
   const blad = BLAD[plek];
   switch (m.kind) {
     case "foto":

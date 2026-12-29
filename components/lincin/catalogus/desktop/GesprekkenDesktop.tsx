@@ -123,7 +123,8 @@ export function GesprekkenDesktop({
                 ]}
               />
               {bel ? (
-                <button className="btn" style={{ marginLeft: "auto" }} onClick={bel} aria-label={`Bel ${g.naam}`} data-meet="bel">
+                // Zonder vlak, in kleine kapitalen (ontwerp); de grote knop staat rechts.
+                <button className="S" style={{ marginLeft: "auto", height: 44, padding: "0 16px", display: "flex", alignItems: "center", gap: 8 }} onClick={bel} aria-label={`Bel ${g.naam}`} data-meet="bel">
                   <Camera maat={20} />
                   Bel
                 </button>
@@ -203,7 +204,7 @@ export function GedeeldStuk({ beeld, rijen, open }: { beeld: string | null; rije
   return (
     <a style={{ alignSelf: "flex-start", width: 250, background: "var(--card)", padding: 12, display: "flex", gap: 12, alignItems: "flex-end" }} {...klikbaar(open)}>
       <Pic stuk={{ beeld }} b={90} h={114} />
-      <Spec rijen={rijen} />
+      {rijen ? <Spec rijen={rijen} /> : null}
     </a>
   );
 }
@@ -217,12 +218,12 @@ export function Berichten({ children }: { children: ReactNode }) {
   );
 }
 
-/** Het invoerveld onder een vast gesprek. */
+/** Het invoerveld onder een vast gesprek, met rechts over de volle hoogte "Stuur" in de accentkleur (ontwerp). */
 export function BerichtInvoer({ aan, waarde, tekst, stuur }: { aan: string; waarde: string; tekst: (v: string) => void; stuur: () => void }) {
   const emoji = useEmojiVoorstel(waarde, tekst);
   return (
     <form
-      style={{ height: 72, flex: "none", display: "flex", alignItems: "center", gap: 8, padding: "0 16px", background: "var(--card)", position: "relative" }}
+      style={{ height: 72, flex: "none", display: "flex", alignItems: "center", gap: 16, padding: "0 0 0 16px", background: "var(--card)", position: "relative" }}
       onSubmit={(e) => {
         e.preventDefault();
         stuur();
@@ -230,17 +231,17 @@ export function BerichtInvoer({ aan, waarde, tekst, stuur }: { aan: string; waar
     >
       <input className="field" style={{ height: 48 }} aria-label="Schrijf een bericht" placeholder={`Schrijf een bericht aan ${aan}`} autoComplete="off" value={waarde} onChange={(e) => tekst(replaceEmoticons(e.target.value))} onKeyDown={(e) => void emoji.onKeyDown(e)} />
       <EmojiLijst v={emoji} />
-      <button className="btn S" style={{ height: 48 }} type="submit">
+      <button className="verstuur" style={{ alignSelf: "stretch" }} type="submit">
         Stuur
       </button>
     </form>
   );
 }
 
-/** Een gedeeld stuk in de zijkolom: een vak van 200 hoog. */
-export function GedeeldVak({ nr, soort, beeld, rijen, open }: { nr: string; soort: string; beeld: string | null; rijen: [string, string][]; open: () => void }) {
+/** Een gedeeld stuk in de zijkolom: een vak van 200 hoog, twee naast elkaar. Zonder `rijen` alleen nummer, soort en beeld. */
+export function GedeeldVak({ nr, soort, beeld, rijen, open, label }: { nr: string; soort: string; beeld: string | null; rijen?: [string, string][]; open: () => void; label?: string }) {
   return (
-    <a className="tile" style={{ height: 200 }} {...klikbaar(open)}>
+    <a className="tile" style={{ height: 200 }} aria-label={label} {...klikbaar(open)}>
       <span className="S dim" style={{ display: "flex", justifyContent: "space-between" }}>
         <span>{nr}</span>
         <span>{soort}</span>
@@ -248,7 +249,7 @@ export function GedeeldVak({ nr, soort, beeld, rijen, open }: { nr: string; soor
       <span className="obj">
         <Pic stuk={{ beeld }} b={90} h={114} />
       </span>
-      <Spec rijen={rijen} />
+      {rijen ? <Spec rijen={rijen} /> : null}
     </a>
   );
 }

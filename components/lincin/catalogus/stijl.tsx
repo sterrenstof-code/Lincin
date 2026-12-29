@@ -129,3 +129,17 @@ export function useSchermBreedte(): number {
 }
 /** De marge in een vak. */
 export const MARGE = 12;
+
+/**
+ * Wazig glas achter een zwevend vlak (kop, tabbalk, blad). Alleen op web;
+ * op de telefoon blijft de doorzichtige kleur, zonder vervaging.
+ */
+export function wazig(px: number, verzadig?: number): object | null {
+  if (!isWeb) return null;
+  const f = `blur(${px}px)${verzadig ? ` saturate(${verzadig})` : ""}`;
+  return { backdropFilter: f, WebkitBackdropFilter: f };
+}
+
+/** De hoogte van de zwevende kop en tabbalk, met hun naad. */
+export const KOP_ZWEEF = 56 + NAAD;
+export const VOET_ZWEEF = 64 + NAAD;

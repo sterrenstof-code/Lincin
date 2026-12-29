@@ -7,7 +7,7 @@ import { Band, Knop, MetNaam, OnderstreeptTekst } from "../Delen";
 import { Kaartje, type Regel } from "../Kaartje";
 import { Kop, Meldingen, Plus, TekstKnop } from "../Kop";
 import { Scherm } from "../Scherm";
-import { kaartjeTekst, NAAD, tekst, titel, useCat } from "../stijl";
+import { kaartjeTekst, KOP_ZWEEF, NAAD, tekst, titel, useCat, VOET_ZWEEF } from "../stijl";
 import { Tabbalk, type CatTab } from "../Tabbalk";
 import { Naad, Raster, Vak } from "../Vak";
 import { Foto, Linc, type Beeld } from "../Voorwerp";
@@ -29,9 +29,10 @@ export type Hoofd = {
   tab: (t: CatTab) => void;
 };
 
-function HoofdKop({ h }: { h: Hoofd }) {
+function HoofdKop({ h, glas = false }: { h: Hoofd; glas?: boolean }) {
   return (
     <Kop
+      glas={glas}
       regels={h.regels}
       rechts={
         <>
@@ -64,7 +65,12 @@ export type GesprekRij = {
 export function GesprekkenView({ hoofd, rijen, stand, onderaan }: { hoofd: Hoofd; rijen: GesprekRij[]; stand?: string | null; onderaan?: ReactNode }) {
   const c = useCat();
   return (
-    <Scherm kop={<HoofdKop h={hoofd} />} voet={<Tabbalk actief="chats" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}>
+    // Kop en tabbalk van glas zweven over de lijst (ontwerp "Gesprekken, licht"); de rijen schuiven eronder door.
+    <Scherm
+      zwevend={{ boven: KOP_ZWEEF, onder: VOET_ZWEEF }}
+      kop={<HoofdKop h={hoofd} glas />}
+      voet={<Tabbalk glas actief="chats" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}
+    >
       {rijen.map((r) => {
         const vet = r.nieuw > 0;
         return (

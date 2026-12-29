@@ -41,7 +41,7 @@ export function Pic({
   return (
     <span ref={picRef} className={album ? "pic stapel" : "pic"} data-meet={meet} style={{ width: b, height: h, ...style }}>
       {stuk.beeld ? <img src={stuk.beeld} alt="" draggable={false} /> : null}
-      {album ? <AlbumTeken n={stuk.fotos!} klein={b < 120} /> : null}
+      {album ? <AlbumTeken n={stuk.fotos!} /> : null}
       {!stuk.beeld && v ? (
         <span className="ding" style={{ width: v.b, height: v.h, transform: `scale(${Math.min(b / v.b, h / v.h)})` }}>
           {v.node}
@@ -52,9 +52,9 @@ export function Pic({
 }
 
 /** Een linc: zijn foto, of een vierkant in zijn kleur met zijn initiaal. */
-export function Sq({ kleur, initiaal, beeld, maat }: { kleur: string | null; initiaal: string; beeld?: string | null; maat: number }) {
+export function Sq({ kleur, initiaal, beeld, maat, letter }: { kleur: string | null; initiaal: string; beeld?: string | null; maat: number; /** De maat van de initiaal; anders een derde van het vierkant. */ letter?: number }) {
   return (
-    <span className="sq" aria-hidden="true" style={{ width: maat, height: maat, background: kleur ?? "#D9D7D1", fontSize: Math.max(10, maat / 3) }}>
+    <span className="sq" aria-hidden="true" style={{ width: maat, height: maat, background: kleur ?? "#D9D7D1", fontSize: letter ?? Math.max(10, maat / 3) }}>
       {beeld ? <img src={beeld} alt="" /> : initiaal}
     </span>
   );
@@ -225,29 +225,18 @@ export function TekstMetNamen({ tekst, profiel }: { tekst: string; profiel?: (ge
 
 /**
  * Een album, in één oogopslag: de foto ligt op een stapel (`.pic.stapel`,
- * twee randen erachter), rechtsboven "1 / 4" op een donker blokje, en
- * onderaan een streepje per foto, het eerste wit — zoals een carrousel.
+ * twee randen erachter) en rechtsboven staat "1 / 4" op een donker blokje.
+ * Geen streepjes per foto onderaan: die staan niet in het ontwerp.
  */
-export function AlbumTeken({ n, klein = false }: { n: number; klein?: boolean }) {
-  // Op een klein beeld alleen het blokje; de strepen zouden de foto vullen.
-  const strepen = klein ? 0 : Math.min(n, 10);
+export function AlbumTeken({ n }: { n: number }) {
   return (
-    <>
-      <span className="album" aria-label={`Album met ${n} foto's`} data-meet="album">
-        <svg aria-hidden="true" width={11} height={11} viewBox="0 0 13 13" fill="none" stroke="currentColor" strokeWidth={1.4}>
-          <rect x="0.7" y="3.7" width="8.6" height="8.6" />
-          <path d="M3.7 3.7V.7h8.6v8.6H9.3" />
-        </svg>
-        1 / {n}
-      </span>
-      {strepen ? (
-        <span className="album-strepen" aria-hidden="true">
-          {Array.from({ length: strepen }, (_, i) => (
-            <span key={i} className={i === 0 ? "aan" : undefined} />
-          ))}
-        </span>
-      ) : null}
-    </>
+    <span className="album" aria-label={`Album met ${n} foto's`} data-meet="album">
+      <svg aria-hidden="true" width={11} height={11} viewBox="0 0 13 13" fill="none" stroke="currentColor" strokeWidth={1.4}>
+        <rect x="0.7" y="3.7" width="8.6" height="8.6" />
+        <path d="M3.7 3.7V.7h8.6v8.6H9.3" />
+      </svg>
+      1 / {n}
+    </span>
   );
 }
 

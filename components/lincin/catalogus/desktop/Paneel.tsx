@@ -3,19 +3,21 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { emojiSuggestionsFor, replaceEmoticons } from "@/lib/emoji";
 import { DRAWER_EMOJI, LIKE } from "@/lib/lincin/likes";
 
-import { Ballon, Hart, NaarProfiel, Spec, Sq, TekstMetNamen, klikbaar } from "./Delen";
+import { Hart, NaarProfiel, Spec, Sq, TekstMetNamen, klikbaar } from "./Delen";
 import { EmojiLijst, useEmojiVoorstel } from "./EmojiVoorstel";
+import { Icoon } from "./Iconen";
 import type { PaneelInhoud, PaneelNav, PaneelReactie } from "./typen";
 
 /**
  * Het paneel van een geopend stuk (briefing §4), in alle vier de weergaven
- * hetzelfde, in de lade van de feed en op de bijdragepagina. Drie delen
- * (interacties, nov 2026; Instagram als voorbeeld): bovenaan het kaartje
- * (plaat, wie, soort) met sluiten en de titel over de volle breedte, met
- * één regel eronder (datum · aantal reacties);
- * in het midden de reacties, met antwoorden ingeklapt per draad; onderaan
- * alles wat je kunt doen: hartje, ballon, "Bericht aan …", "Geliked door …"
- * en het invoerveld. Het beeld staat er niet in: dat ligt groot links.
+ * hetzelfde, in de lade van de feed en op de bijdragepagina. Zoals het
+ * ontwerp "Bijdrage open" (dec 2026; Instagram als voorbeeld): bovenaan de
+ * kop (in de lade: het vierkant van wie, Wie · Soort · Datum, "01 van 08" en
+ * sluiten; op de bijdragepagina het kaartje met de titel eronder); meteen
+ * daaronder wat je kunt doen (Leuk, reacties, Stuur door, "Geliked door …"
+ * en in de lade het bijschrift); in het midden de reacties, met antwoorden
+ * ingeklapt per draad; onderaan het invoerveld met "Plaats". Het beeld staat
+ * er niet in: dat ligt groot links.
  *
  * De inhoud komt van de bijdragepagina (`useBijdrage`); `nav` is van de feed.
  * Het paneel beweegt als één vlak (`.drawer` in FeedDesktop): de blokken
@@ -127,49 +129,74 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
       return n;
     });
 
+  // De lade van de feed (geen eigen kaartje) volgt het ontwerp "Bijdrage open": een kop met het
+  // vierkant van wie, meteen daaronder de knoppen, geen titel. De bijdragepagina houdt haar kaartje en titel.
+  const lade = !nav.kop;
+  const wieLinc = p.wieLinc ?? { kleur: null, initiaal: p.wie.slice(0, 1).toUpperCase() };
+
   return (
     <div className="panel" data-meet="paneel">
-      <div className="strip" style={{ background: "var(--card)", padding: "0 6px 0 20px", position: "relative" }} data-meet="paneel-kop">
-        <Spec
-          rijen={
-            nav.kop ?? [
-              ["Plaat", nav.plaat],
+      {lade ? (
+        <div className="ladekop" data-meet="paneel-kop">
+          <NaarProfiel naam={p.wie} gebruiker={p.wieGebruiker}>
+            <Sq kleur={wieLinc.kleur} initiaal={wieLinc.initiaal} beeld={wieLinc.beeld} maat={46} letter={17} />
+          </NaarProfiel>
+          <Spec
+            style={{ flex: 1, minWidth: 0 }}
+            rijen={[
               ["Wie", <NaarProfiel key="wie" naam={p.wie} gebruiker={p.wieGebruiker} />],
               ["Soort", p.soort],
-            ]
-          }
-        />
-        <span style={{ display: "flex" }}>
-          {p.eigen ? <EigenMenu eigen={p.eigen} /> : null}
-          {nav.sluit ? (
-            <button className="ib" aria-label="Sluit" onClick={nav.sluit}>
-              ✕
-            </button>
-          ) : null}
-        </span>
-      </div>
-      <div style={{ flex: "none", padding: "22px 20px 18px", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 14, borderBottom: "2px solid var(--g)" }} data-meet="paneel-titel">
-        {p.link ? (
-          <a className="T naarpagina" style={{ fontSize: 40, maxWidth: "100%", overflowWrap: "anywhere", textWrap: "balance" }} href={p.link.url} target="_blank" rel="noopener noreferrer" aria-label={`${p.titel}: open ${p.link.site}`} data-meet="paneel-titellink">
-            {p.titel}
-            <span aria-hidden="true" style={{ fontSize: ".6em", marginLeft: ".2em" }}>
-              ↗
-            </span>
-          </a>
-        ) : nav.pagina ? (
-          <a className="T naarpagina" style={{ fontSize: 40, maxWidth: "100%", overflowWrap: "anywhere", textWrap: "balance" }} href="#" {...klikbaar(nav.pagina)} role="link" aria-label={`${p.titel}: open de bijdrage`} data-meet="naarpagina">
-            {p.titel}
-          </a>
-        ) : (
-          <span className="T" style={{ fontSize: 40, maxWidth: "100%", overflowWrap: "anywhere", textWrap: "balance" }}>
-            {p.titel}
+              ["Datum", p.datum],
+            ]}
+          />
+          <span className="S dim">{nav.plaat}</span>
+          <span style={{ display: "flex" }}>
+            {p.eigen ? <EigenMenu eigen={p.eigen} /> : null}
+            {nav.sluit ? (
+              <button className="ib" aria-label="Sluit" onClick={nav.sluit}>
+                ✕
+              </button>
+            ) : null}
           </span>
-        )}
-        {/* Eén rustige regel onder de titel; de datum alleen als het kaartje hem niet al toont. */}
-        <span className="S dim" data-meet="paneel-regel">
-          {[nav.kop ? null : p.datum, p.aantalReacties === 1 ? "1 reactie" : `${p.aantalReacties} reacties`].filter(Boolean).join(" · ")}
-        </span>
-      </div>
+        </div>
+      ) : (
+        <>
+          <div className="strip" style={{ background: "var(--card)", padding: "0 6px 0 20px", position: "relative" }} data-meet="paneel-kop">
+            <Spec rijen={nav.kop!} />
+            <span style={{ display: "flex" }}>
+              {p.eigen ? <EigenMenu eigen={p.eigen} /> : null}
+              {nav.sluit ? (
+                <button className="ib" aria-label="Sluit" onClick={nav.sluit}>
+                  ✕
+                </button>
+              ) : null}
+            </span>
+          </div>
+          <div style={{ flex: "none", padding: "22px 20px 18px", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 14 }} data-meet="paneel-titel">
+            {p.link ? (
+              <a className="T naarpagina" style={{ fontSize: 40, maxWidth: "100%", overflowWrap: "anywhere", textWrap: "balance" }} href={p.link.url} target="_blank" rel="noopener noreferrer" aria-label={`${p.titel}: open ${p.link.site}`} data-meet="paneel-titellink">
+                {p.titel}
+                <span aria-hidden="true" style={{ fontSize: ".6em", marginLeft: ".2em" }}>
+                  ↗
+                </span>
+              </a>
+            ) : nav.pagina ? (
+              <a className="T naarpagina" style={{ fontSize: 40, maxWidth: "100%", overflowWrap: "anywhere", textWrap: "balance" }} href="#" {...klikbaar(nav.pagina)} role="link" aria-label={`${p.titel}: open de bijdrage`} data-meet="naarpagina">
+                {p.titel}
+              </a>
+            ) : (
+              <span className="T" style={{ fontSize: 40, maxWidth: "100%", overflowWrap: "anywhere", textWrap: "balance" }}>
+                {p.titel}
+              </span>
+            )}
+            {/* Eén rustige regel onder de titel; de datum staat al in het kaartje. */}
+            <span className="S dim" data-meet="paneel-regel">
+              {p.aantalReacties === 1 ? "1 reactie" : `${p.aantalReacties} reacties`}
+            </span>
+          </div>
+        </>
+      )}
+      {bewerken ? null : <Interacties p={p} lade={lade} reageer={() => veld.current?.focus()} />}
       <div className="scroll" style={{ flex: 1 }} data-meet="paneel-draad">
         {bewerken ? (
           <div className="bewerk" data-meet="bewerk">
@@ -205,9 +232,8 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
         )}
         {p.meer}
       </div>
-      {bewerken ? null : <Interacties p={p} reageer={() => veld.current?.focus()} />}
       {p.antwoordAan && !bewerken ? (
-        <div className="S" style={{ height: 36, flex: "none", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 8px 0 20px", borderTop: "2px solid var(--g)" }}>
+        <div className="S" style={{ height: 36, flex: "none", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 8px 0 20px", borderTop: "1px solid var(--lijn)" }}>
           <span>
             <span className="dim">Antwoord aan </span>
             {p.antwoordAan}
@@ -217,8 +243,10 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
           </button>
         </div>
       ) : null}
+      {/* Onderaan het invoerveld zonder rand over de volle hoogte, rechts "Plaats" in de accentkleur (ontwerp). */}
       <form
-        style={{ height: 64, flex: "none", display: bewerken ? "none" : "flex", alignItems: "center", gap: 8, padding: "0 20px", borderTop: p.antwoordAan ? "2px solid var(--g)" : undefined, position: "relative" }}
+        className="invoerbalk"
+        style={{ display: bewerken ? "none" : "flex" }}
         onSubmit={(e) => {
           e.preventDefault();
           p.doe.stuur();
@@ -227,7 +255,6 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
       >
         <input
           ref={veld}
-          className="field"
           aria-label="Schrijf een reactie"
           placeholder={p.antwoordAan ? `Antwoord aan ${p.antwoordAan}` : "Schrijf een reactie"}
           autoComplete="off"
@@ -236,8 +263,8 @@ export function Paneel({ inhoud: p, nav }: { inhoud: PaneelInhoud; nav: PaneelNa
           onKeyDown={(e) => void emoji.onKeyDown(e)}
         />
         <EmojiLijst v={emoji} />
-        <button className="btn S" type="submit">
-          Stuur
+        <button className="verstuur" type="submit">
+          Plaats
         </button>
       </form>
     </div>
@@ -293,7 +320,8 @@ function EmojiKiezer({
   className,
   titel,
   label,
-  op,
+  plek,
+  inhoud,
   meet,
 }: {
   mijn: string | null;
@@ -303,8 +331,10 @@ function EmojiKiezer({
   className: string;
   titel?: string;
   label: string;
-  /** Onderaan het paneel klapt hij naar boven open; in de lijst naar onder, rechts uitgelijnd. */
-  op?: boolean;
+  /** `onder`: naar onder, links uitgelijnd (de knoppen onder de kop); `op`: naar boven; anders naar onder, rechts uitgelijnd (bij een reactie). */
+  plek?: "op" | "onder";
+  /** Wat er in de knop staat, in plaats van het hartje of jouw emoji. */
+  inhoud?: ReactNode;
   meet?: string;
 }) {
   const [open, setOpen] = useState<null | "rij" | "zoek">(null);
@@ -371,16 +401,17 @@ function EmojiKiezer({
         }}
         data-meet={meet}
       >
-        {mijn && mijn !== LIKE ? (
-          <span aria-hidden="true" style={{ fontSize: maat - 2, lineHeight: 1 }}>
-            {mijn}
-          </span>
-        ) : (
-          <Hart aan={!!mijn} maat={maat} />
-        )}
+        {inhoud ??
+          (mijn && mijn !== LIKE ? (
+            <span aria-hidden="true" style={{ fontSize: maat - 2, lineHeight: 1 }}>
+              {mijn}
+            </span>
+          ) : (
+            <Hart aan={!!mijn} maat={maat} />
+          ))}
       </button>
       {open && kies ? (
-        <span className={`kiezer${op ? " op" : " rechts"}${open === "zoek" ? " zoek" : ""}`} role="menu" aria-label="Kies een emoji" data-meet="emoji-rij">
+        <span className={`kiezer ${plek ?? "rechts"}${open === "zoek" ? " zoek" : ""}`} role="menu" aria-label="Kies een emoji" data-meet="emoji-rij">
           {open === "zoek" ? (
             <>
               <input
@@ -437,79 +468,106 @@ function EmojiKiezer({
 }
 
 /**
- * Wat je met een bijdrage doet, onderaan boven het invoerveld (zoals op
- * Instagram): het hartje, de ballon en "Bericht aan …", met daaronder
- * "Geliked door … en N anderen". Een klik op het hartje geeft een hartje.
- * Blijf je erop hangen (of houd je het vast, of pijl omhoog), dan komt de
- * rij van zes emoji. Je geeft er één: een andere kiezen vervangt de vorige,
- * dezelfde nog eens haalt hem weg; het hartje toont dan jouw emoji. De regel
- * eronder opent de lijst van wie reageerde, met wat.
+ * Wat je met een bijdrage doet, meteen onder de kop (ontwerp "Bijdrage open"),
+ * tussen twee dunne lijnen: drie knoppen in kleine kapitalen — Leuk, "N
+ * reacties" en "Stuur door" (niet bij je eigen bijdrage) — met daaronder
+ * "Geliked door … en N anderen" en, in de lade, het bijschrift.
+ *
+ * Een klik op Leuk geeft een hartje. Blijf je erop hangen (of houd je het
+ * vast, of pijl omhoog), dan komt de rij van zes emoji. Je geeft er één: een
+ * andere kiezen vervangt de vorige, dezelfde nog eens haalt hem weg; de knop
+ * toont dan jouw emoji. "Geliked door …" opent de lijst van wie reageerde, met wat.
  */
-function Interacties({ p, reageer }: { p: PaneelInhoud; reageer: () => void }) {
+function Interacties({ p, lade, reageer }: { p: PaneelInhoud; lade: boolean; reageer: () => void }) {
   const [lijst, setLijst] = useState(false);
   const lijstRef = useSluit(lijst, () => setLijst(false));
   const mijn = p.mijnEmoji ?? (p.vindIkLeuk ? LIKE : null);
   const wie = p.reageerders ?? [];
   const rest = wie.length - 1;
+  const bijschrift = lade && p.bijschrift ? p.bijschrift : null;
   return (
-    <div style={{ flex: "none", borderTop: "2px solid var(--g)" }} data-meet="paneel-acties">
-      <div style={{ minHeight: 48, display: "flex", alignItems: "center", gap: 2, padding: "4px 12px 0" }}>
+    <div className="acties" data-meet="paneel-acties">
+      <div className="actierij">
         <EmojiKiezer
           mijn={mijn}
           klik={p.doe.leuk}
           kies={p.doe.emoji}
-          maat={24}
-          className="act"
+          maat={18}
+          className="pa"
           titel={namen(p.hartjeVan)}
           label={mijn && mijn !== LIKE ? `Jouw reactie: ${mijn}. Klik om terug te nemen` : "Vind ik leuk"}
-          op
+          plek="onder"
+          inhoud={
+            <>
+              {mijn && mijn !== LIKE ? (
+                <span aria-hidden="true" style={{ fontSize: 16, lineHeight: 1, letterSpacing: 0 }}>
+                  {mijn}
+                </span>
+              ) : (
+                <Icoon naam="leuk" maat={18} lijn={1.4} vul={mijn ? "var(--acc)" : undefined} />
+              )}
+              Leuk
+            </>
+          }
           meet="hartje"
         />
-        <button className="act" aria-label="Schrijf een reactie" onClick={reageer}>
-          <Ballon maat={24} />
+        <button className="pa" aria-label={`Reacties, ${p.aantalReacties}`} onClick={reageer}>
+          <Icoon naam="reacties" maat={18} lijn={1.4} />
+          {p.aantalReacties === 1 ? "1 reactie" : `${p.aantalReacties} reacties`}
         </button>
+        {p.berichtAan ? (
+          <button className="pa" aria-label={`Stuur als bericht aan ${p.berichtAan}`} onClick={p.doe.bericht} data-meet="stuurdoor">
+            <Icoon naam="doorsturen" maat={18} lijn={1.4} />
+            Stuur door
+          </button>
+        ) : null}
         <span style={{ flex: 1 }} />
         {p.link ? (
-          <a className="S link" style={{ padding: "0 8px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} href={p.link.url} target="_blank" rel="noopener noreferrer" data-meet="paneel-link">
+          <a className="S link" style={{ padding: "0 10px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} href={p.link.url} target="_blank" rel="noopener noreferrer" data-meet="paneel-link">
             {p.link.site} ↗
           </a>
         ) : null}
-        {p.berichtAan ? (
-          <a className="S link" style={{ padding: "0 8px" }} role="button" tabIndex={0} onClick={p.doe.bericht} onKeyDown={(e) => e.key === "Enter" && p.doe.bericht()}>
-            Bericht aan {p.berichtAan}
-          </a>
-        ) : null}
       </div>
-      {wie.length ? (
-        <span ref={lijstRef} style={{ display: "flex", position: "relative", padding: "0 20px 6px" }}>
-          <button className="gelikt" aria-expanded={lijst} aria-label={`${wie.length} reageerden: toon wie`} onClick={() => setLijst((o) => !o)} data-meet="gelikt">
-            Geliked door <b>{wie[0].naam === "Jij" ? "jou" : wie[0].naam}</b>
-            {rest > 0 ? (
-              <>
-                {" "}
-                en <b>{rest === 1 ? "1 ander" : `${rest} anderen`}</b>
-              </>
-            ) : null}
-          </button>
-          {lijst ? (
-            <span className="wielijst op" role="dialog" aria-label="Wie reageerde">
-              <span className="S dim" style={{ padding: "10px 16px 4px" }}>
-                Wie reageerde
-              </span>
-              {wie.map((r, i) => (
-                <a key={i} className="wie" {...(r.gebruiker && p.doe.profiel ? klikbaar(() => p.doe.profiel!(r.gebruiker!)) : {})}>
-                  <Sq kleur={r.linc.kleur} initiaal={r.linc.initiaal} beeld={r.linc.beeld} maat={28} />
-                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600, fontSize: 14 }}>{r.naam}</span>
-                  <span style={{ fontSize: 18, letterSpacing: 2 }}>{r.emoji.join("")}</span>
-                </a>
-              ))}
+      {wie.length || p.hartjes || bijschrift ? (
+        <div className="actietekst">
+          {wie.length ? (
+            <span ref={lijstRef} style={{ display: "flex", position: "relative" }}>
+              <button className="gelikt" aria-expanded={lijst} aria-label={`${wie.length} reageerden: toon wie`} onClick={() => setLijst((o) => !o)} data-meet="gelikt">
+                Geliked door <b>{wie[0].naam === "Jij" ? "jou" : wie[0].naam}</b>
+                {rest > 0 ? (
+                  <>
+                    {" "}
+                    en <b>{rest === 1 ? "1 ander" : `${rest} anderen`}</b>
+                  </>
+                ) : null}
+              </button>
+              {lijst ? (
+                <span className="wielijst" role="dialog" aria-label="Wie reageerde">
+                  <span className="S dim" style={{ padding: "10px 16px 4px" }}>
+                    Wie reageerde
+                  </span>
+                  {wie.map((r, i) => (
+                    <a key={i} className="wie" {...(r.gebruiker && p.doe.profiel ? klikbaar(() => p.doe.profiel!(r.gebruiker!)) : {})}>
+                      <Sq kleur={r.linc.kleur} initiaal={r.linc.initiaal} beeld={r.linc.beeld} maat={28} />
+                      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600, fontSize: 14 }}>{r.naam}</span>
+                      <span style={{ fontSize: 18, letterSpacing: 2 }}>{r.emoji.join("")}</span>
+                    </a>
+                  ))}
+                </span>
+              ) : null}
+            </span>
+          ) : p.hartjes ? (
+            <span>{p.hartjes === 1 ? "1 hartje" : `${p.hartjes} hartjes`}</span>
+          ) : null}
+          {bijschrift ? (
+            <span style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }} data-meet="paneel-bijschrift">
+              <b>
+                <NaarProfiel naam={p.wie} gebruiker={p.wieGebruiker} />
+              </b>{" "}
+              <TekstMetNamen tekst={bijschrift} profiel={p.doe.profiel} />
             </span>
           ) : null}
-        </span>
-      ) : p.hartjes ? (
-        <span className="gelikt" style={{ display: "block", padding: "2px 20px 8px" }}>
-          {p.hartjes === 1 ? "1 hartje" : `${p.hartjes} hartjes`}
-        </span>
+        </div>
       ) : null}
     </div>
   );

@@ -42,7 +42,7 @@ export function Lichtbak({
   const v = useVenster();
   // De foto: 54 % van de hoogte in 7 : 9 (ontwerp), maar nooit breder dan 30 %
   // van het venster en nooit hoger dan het vlak boven de strook toelaat.
-  const fotoB = Math.min(v.h * 0.42, v.b * 0.3, ((v.h - 56 - 2 - 152 - 40) * 7) / 9);
+  const fotoB = Math.min(v.h * 0.42, v.b * 0.3, ((v.h - 72 - 2 - 152 - 40) * 7) / 9);
   const fotoH = (fotoB * 9) / 7;
   const foto = useRef<HTMLSpanElement | null>(null);
   // Het vlak van de weergave: de pagina onder de bovenbalk, met de strook.
