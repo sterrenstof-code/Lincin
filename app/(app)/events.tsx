@@ -4,7 +4,7 @@ import { useCallback, useMemo } from "react";
 
 import { EventsModern, type EventTileData } from "@/components/lincin/modern/EventsModern";
 import { EventsMagazine } from "@/components/lincin/magazine/Pages";
-import { EventsCatalogus, ExtraRegel } from "@/components/lincin/catalogus/schermen/Lijsten";
+import { EventsCatalogus } from "@/components/lincin/catalogus/schermen/Lijsten";
 import { lincKleur } from "@/components/lincin/catalogus/stijl";
 import { useEventRsvps, type EventRsvp, type RsvpStatus } from "@/lib/api/event-rsvps";
 import { listMyEvents, type EventWithMeta } from "@/lib/api/events";
@@ -149,6 +149,11 @@ function EventsMobile() {
           { label: "Waar", waarde: e.place?.trim() || "—" },
           { label: "Van", waarde: e.is_host ? t.me : nameOf(e.host_user_id) },
         ],
+        // Het korte kaartje in de lijst (ontwerp "Events, licht"): waar, en je antwoord.
+        kort: [
+          { label: "Waar", waarde: e.place?.trim() || "—" },
+          { label: "Jij", waarde: voorbij ? "voorbij" : rsvpMine(e.id) === "yes" ? "komt" : rsvpMine(e.id) === "maybe" ? "misschien" : "nog niet" },
+        ],
         komen,
         jijKomt: rsvpMine(e.id) === "yes",
         voorbij,
@@ -187,7 +192,7 @@ function EventsMobile() {
         rijen={[...active.map((e) => rij(e, false)), ...upcoming.map((e) => rij(e, false)), ...verleden.map((e) => rij(e, true))]}
         eerstvolgende={eerst ? new Date(eerst.starts_at).toLocaleDateString(LOCALE[lang], { day: "numeric", month: "short" }).replace(".", "") : ""}
         stand={state ?? (data.length === 0 ? "Nog geen events." : null)}
-        onderaan={<ExtraRegel label="Plan een event" onPress={planNew} />}
+        plan={planNew}
       />
     );
   }

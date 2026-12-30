@@ -70,7 +70,7 @@ export default function FriendsScreen() {
   if (desktop) return <DesktopFriends />;
   // Catalogus op desktop: de lincs als vakken; toevoegen in de kolom onder het kader.
   if (catalogusDesktop && !toevoegen) return <LincsDesktopEcht lincs={accepted} toevoegen={() => setToevoegen(true)} />;
-  if (catalogus && !toevoegen) return <LincsCatalogus lincs={accepted} toevoegen={() => setToevoegen(true)} />;
+  if (catalogus && !toevoegen) return <LincsCatalogus lincs={accepted} verzoeken={pendingIncoming.length} toevoegen={() => setToevoegen(true)} />;
 
   const inhoud = (
     <SafeAreaView className="flex-1 bg-feed-lav" edges={["top"]}>

@@ -1,12 +1,15 @@
-import type { ReactNode } from "react";
-import { Platform, Pressable, Text, TextInput, View, type TextStyle } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Platform, Pressable, Text, TextInput, View, type TextStyle, type ViewStyle } from "react-native";
 
-import { Band, Knop, Onderstreept, Schakelaar } from "../Delen";
+import { Band, Knop, Schakelaar } from "../Delen";
+import { GlasBlad, GlasRegel } from "../Blad";
 import { Kaartje, type Regel } from "../Kaartje";
 import { Kop, Meer } from "../Kop";
 import { Speel } from "../Pictogram";
+import { GroepKop, KeuzeBlad, Rij, SchakelRij } from "../Rij";
 import { Scherm } from "../Scherm";
-import { KAARTJE_REGEL, kaartjeTekst, NAAD, tekst, titel, useCat } from "../stijl";
+import { KAARTJE_REGEL, kaartjeTekst, letter, NAAD, tekst, titel, useCat, VOET_ZWEEF, wazig } from "../stijl";
+import { Taakbalk, type Staat } from "../Taakbalk";
 import { Naad, Raster, Vak } from "../Vak";
 import { Foto, Golf, Linc, type Beeld } from "../Voorwerp";
 import type { LincBeeld } from "./LijstViews";
@@ -21,8 +24,20 @@ import type { LincBeeld } from "./LijstViews";
 // 06 · Profiel van een vriend
 // ---------------------------------------------------------------
 
-export type ProfielStuk = { id: string; voorwerp: ReactNode; regels: Regel[]; label: string; open: () => void };
+/**
+ * Een bijdrage op het profiel. In het raster van drie toont het vak de foto
+ * (`beeld`), de kleur (`kleur`), of anders de titel op een blad; `voorwerp`
+ * en `regels` blijven voor wie het hele vak tekent (desktop, 3e).
+ */
+export type ProfielStuk = { id: string; voorwerp: ReactNode; regels: Regel[]; label: string; open: () => void; beeld?: Beeld; cacheKey?: string; kleur?: string };
 
+/**
+ * Profiel van een linc (ontwerp "Profiel, licht"): ← en ⋯ in de kop, zijn
+ * vierkant van 120 met de naam eronder, de bio, dan "Bijdragen" als raster
+ * van drie (150 hoog). Onderaan de balk van glas: "Schrijf een bericht"
+ * (`bericht`), of de knoppen die bij wie hij is horen (Accepteer, Linc
+ * toevoegen…). `rijen`: wat er nog kan (Samen plannen).
+ */
 export function ProfielView({
   kop,
   terug,
@@ -31,7 +46,10 @@ export function ProfielView({
   naam,
   bio,
   knoppen,
+  bericht,
+  rijen = [],
   stukken,
+  stand,
 }: {
   kop: Regel[];
   terug: () => void;
@@ -39,39 +57,97 @@ export function ProfielView({
   beeld: LincBeeld;
   naam: string;
   bio: string;
-  /** Twee knoppen: de eerste gevuld (Gesprek), de tweede als vlak (Samen plannen). */
+  /** De knoppen in de balk onderaan: de eerste in inkt, de rest als vlak. */
   knoppen: { tekst: string; doe: () => void }[];
+  /** Een gesprek met hem: de balk zegt dan "Schrijf een bericht". */
+  bericht?: () => void;
+  rijen?: { label: string; waarde?: string; doe: () => void }[];
   stukken: ProfielStuk[];
+  /** Een regel op de plek van de bijdragen (laden, nog niets). */
+  stand?: string | null;
 }) {
   const c = useCat();
+  const drietal: ProfielStuk[][] = [];
+  for (let i = 0; i < stukken.length; i += 3) drietal.push(stukken.slice(i, i + 3));
+  const voet =
+    bericht || knoppen.length ? (
+      <View style={[{ height: VOET_ZWEEF, paddingTop: NAAD, flexDirection: "row", alignItems: "stretch", columnGap: NAAD, backgroundColor: c.glas }, wazig(8)]}>
+        {bericht ? (
+          <Pressable accessibilityRole="button" onPress={bericht} style={{ flex: 1, minWidth: 0, justifyContent: "center", paddingHorizontal: 12, backgroundColor: c.vlak }}>
+            <Text numberOfLines={1} style={[tekst(15), { color: c.tekstTweede }]}>
+              Schrijf een bericht
+            </Text>
+          </Pressable>
+        ) : (
+          knoppen.map((k, i) => (
+            <Pressable
+              key={k.tekst}
+              accessibilityRole="button"
+              onPress={k.doe}
+              style={{ flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, backgroundColor: i === 0 ? c.inkt : c.vlak }}
+            >
+              <Text numberOfLines={1} style={{ ...letter(600), fontSize: 11, letterSpacing: 1.1, lineHeight: 11 * 1.7, textTransform: "uppercase", color: i === 0 ? c.tekstOpInkt : c.inkt }}>
+                {k.tekst}
+              </Text>
+            </Pressable>
+          ))
+        )}
+      </View>
+    ) : undefined;
   return (
-    <Scherm kop={<Kop links="terug" onLinks={terug} regels={kop} rechts={meer ? <Meer onPress={meer} /> : undefined} />}>
-      {/* Het ontwerp zet naam en bio naast elkaar; een lange naam werd dan afgekapt. Nu staat de naam
-          volledig over de breedte (op meer regels als het moet) en de bio eronder. */}
-      <Band style={{ paddingTop: 28, paddingHorizontal: 12, paddingBottom: 16, rowGap: 10 }}>
-        <View style={{ alignItems: "center", marginBottom: 14 }}>
-          {beeld.beeld ? <Foto b={160} h={210} beeld={beeld.beeld} /> : <Linc maat={160} letterMaat={52} {...beeld} style={{ height: 210 }} testID="voorwerp" />}
-        </View>
-        <Text accessibilityRole="header" style={[titel(52, 0.92), { color: c.inkt }]}>
+    <Scherm kop={<Kop links="terug" onLinks={terug} regels={kop} rechts={meer ? <Meer onPress={meer} /> : undefined} />} voet={voet}>
+      {/* De naam staat volledig over de breedte (op meer regels als het moet), de bio eronder. */}
+      <Band style={{ paddingTop: 24, paddingHorizontal: 12, paddingBottom: 20, alignItems: "center", rowGap: 14 }}>
+        {beeld.beeld ? <Foto b={120} h={120} beeld={beeld.beeld} /> : <Linc maat={120} letterMaat={40} {...beeld} testID="voorwerp" />}
+        <Text accessibilityRole="header" style={[titel(40, 0.95), { color: c.inkt, alignSelf: "stretch" }]}>
           {naam}
         </Text>
-        {bio ? <Text style={[tekst(14, 400, 1.35), { color: c.inkt }]}>{bio}</Text> : null}
+        {bio ? <Text style={[tekst(15, 400, 1.4), { color: c.tekstTweede, alignSelf: "stretch" }]}>{bio}</Text> : null}
       </Band>
-      {knoppen.length ? (
-        <View testID="band" style={{ flexDirection: "row", columnGap: NAAD, backgroundColor: c.naad, borderTopWidth: NAAD, borderTopColor: c.naad }}>
-          {knoppen.map((k, i) => (
-            <Knop key={k.tekst} tekst={k.tekst} hoogte={52} soort={i === 0 ? "vol" : "vlak"} onPress={k.doe} style={{ flex: 1 }} />
+      {rijen.map((r) => (
+        <Rij key={r.label} label={r.label} waarde={r.waarde} onPress={r.doe} />
+      ))}
+      {stukken.length || stand ? <GroepKop titel="Bijdragen" /> : null}
+      {stand ? (
+        <Band style={{ padding: 12 }}>
+          <Text style={[tekst(15, 400, 1.35), { color: c.tekstTweede }]}>{stand}</Text>
+        </Band>
+      ) : null}
+      {drietal.length ? (
+        <View style={{ backgroundColor: c.naad, rowGap: NAAD }}>
+          {drietal.map((rij, i) => (
+            <View key={i} style={{ flexDirection: "row", columnGap: NAAD }}>
+              {[0, 1, 2].map((j) => {
+                const s = rij[j];
+                if (!s) return <View key={j} style={{ flex: 1 }} />;
+                return (
+                  <Pressable
+                    key={s.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={s.label}
+                    onPress={s.open}
+                    style={{ flex: 1, minWidth: 0, height: 150, overflow: "hidden", backgroundColor: s.kleur ?? (s.beeld ? c.plaatshouder : c.kaart) }}
+                  >
+                    {s.beeld ? (
+                      <Foto b={0} h={150} beeld={s.beeld} cacheKey={s.cacheKey} style={{ width: "100%" }} />
+                    ) : s.kleur ? null : (
+                      <View style={{ flex: 1, padding: 10, justifyContent: "space-between" }}>
+                        <Text numberOfLines={5} style={[tekst(13, 400, 1.3), { color: c.inkt }]}>
+                          {s.label}
+                        </Text>
+                        <Text numberOfLines={1} style={[kaartjeTekst, { color: c.label }]}>
+                          {s.regels.find((r) => r.label === "Soort")?.waarde ?? ""}
+                        </Text>
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
           ))}
         </View>
       ) : null}
-      <Raster>
-        {stukken.map((s) => (
-          // 280 voor de drie regels van het ontwerp; een regel meer (de interacties) maakt het vak een regel hoger.
-          <Vak key={s.id} hoogte={280 + Math.max(0, s.regels.length - 3) * KAARTJE_REGEL} regels={s.regels} label={s.label} onPress={s.open}>
-            {s.voorwerp}
-          </Vak>
-        ))}
-      </Raster>
+      <Naad />
     </Scherm>
   );
 }
@@ -210,6 +286,15 @@ export function SoortTeken({ soort, beeld }: { soort: Soort; beeld?: Beeld }) {
   }
 }
 
+/** Een soort in het raster van stap 1: de sleutel (in het kaartje) en het woord. */
+export type SoortKeuze = { key: string; naam: string };
+
+/**
+ * Stap 1 (ontwerp "Nieuwe bijdrage, licht"): een taak met ✕, een raster van
+ * twee kolommen met per soort een vak van 150 (het woord groot, onderaan
+ * het kaartje), en onderaan de taakbalk: "Gekozen: foto" en Volgende. De
+ * gekozen soort heeft een kader van 2 in inkt.
+ */
 export function NieuwSoortView({
   kop,
   sluit,
@@ -217,35 +302,62 @@ export function NieuwSoortView({
   gekozen,
   kies,
   verder,
-  verderTekst,
-  beeld,
+  laag,
 }: {
   kop: Regel[];
   sluit: () => void;
-  soorten: Soort[];
-  gekozen: Soort;
-  kies: (s: Soort) => void;
+  soorten: SoortKeuze[];
+  gekozen: string;
+  kies: (s: string) => void;
   verder: () => void;
-  verderTekst: string;
-  beeld?: Beeld;
+  /** Wat over het scherm ligt (het blad Weggooien?). */
+  laag?: ReactNode;
 }) {
   const c = useCat();
+  const rijen: SoortKeuze[][] = [];
+  for (let i = 0; i < soorten.length; i += 2) rijen.push(soorten.slice(i, i + 2));
   return (
     <Scherm
       kop={<Kop links="sluiten" onLinks={sluit} regels={kop} />}
-      voet={
-        <View style={{ height: 64, flexShrink: 0, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", paddingHorizontal: 12, backgroundColor: c.kaart }}>
-          <Knop tekst={verderTekst} onPress={verder} style={{ paddingHorizontal: 18 }} />
-        </View>
-      }
+      voet={<Taakbalk staat="gelukt" tekst={`Gekozen: ${gekozen}`} knoppen={[{ label: "Volgende", onPress: verder, breed: 128 }]} />}
+      laag={laag}
     >
-      <Raster>
-        {soorten.map((s) => (
-          <Vak key={s} hoogte={158} gekozen={s === gekozen} label={s} onPress={() => kies(s)} regels={[{ label: "Soort", waarde: s }]}>
-            <SoortTeken soort={s} beeld={beeld} />
-          </Vak>
+      <View style={{ backgroundColor: c.naad, paddingVertical: NAAD, rowGap: NAAD }}>
+        {rijen.map((rij) => (
+          <View key={rij[0].key} style={{ flexDirection: "row", columnGap: NAAD }}>
+            {rij.map((s) => {
+              const aan = s.key === gekozen;
+              return (
+                <Pressable
+                  key={s.key}
+                  testID="vak"
+                  accessibilityRole="button"
+                  accessibilityLabel={s.naam}
+                  accessibilityState={{ selected: aan }}
+                  {...({ "aria-pressed": aan } as object)}
+                  onPress={() => kies(s.key)}
+                  style={
+                    {
+                      flex: 1,
+                      minWidth: 0,
+                      height: 150,
+                      padding: 12,
+                      justifyContent: "space-between",
+                      backgroundColor: c.vlak,
+                      ...(aan ? { outlineColor: c.inkt, outlineStyle: "solid", outlineWidth: 2, outlineOffset: -2 } : null),
+                    } as ViewStyle
+                  }
+                >
+                  <Text style={{ ...letter(300), fontSize: 26, letterSpacing: -0.04 * 26, color: c.inkt }}>{s.naam}</Text>
+                  <Kaartje regels={[{ label: "Soort", waarde: s.key }]} />
+                </Pressable>
+              );
+            })}
+            {/* Een halve rij: de lege helft is vlak. */}
+            {rij.length === 1 ? <View style={{ flex: 1, backgroundColor: c.vlak }} /> : null}
+          </View>
         ))}
-      </Raster>
+      </View>
     </Scherm>
   );
 }
@@ -312,45 +424,144 @@ export function FormRegel({ r }: { r: Veldregel }) {
 }
 
 /**
- * Stap 2: het gekozen stuk als voorwerp, en eronder het formulier. Bij een
- * foto de foto (240 × 300) en "Kies een ander beeld"; bij een andere soort
- * het teken van die soort.
+ * Stap 2 (ontwerp "Nieuwe bijdrage, stap 2"): dezelfde taak met ✕, de
+ * inhoud in banden met een naad erboven (het beeld, de velden, Wie ziet
+ * dit), en onderaan de taakbalk: ← Vorige, de staat en Plaats. Terwijl hij
+ * plaatst wachten beide knoppen en klopt het puntje.
  */
 export function NieuwFotoView({
   kop,
-  terug,
-  deel,
-  deelTekst = "Deel",
-  kanDelen,
-  voorwerp,
-  hoogte = 400,
-  beeldKnop,
-  regels,
-  onderaan,
+  sluit,
+  vorige,
+  plaats,
+  kanPlaatsen,
+  staat = "rust",
+  staatTekst = "Nog niet geplaatst",
+  children,
+  laag,
 }: {
   kop: Regel[];
-  terug: () => void;
-  deel: () => void;
-  deelTekst?: string;
-  kanDelen: boolean;
-  voorwerp: ReactNode;
-  hoogte?: number;
-  beeldKnop?: { tekst: string; doe: () => void };
-  regels: Veldregel[];
-  onderaan?: ReactNode;
+  sluit: () => void;
+  vorige: () => void;
+  plaats: () => void;
+  kanPlaatsen: boolean;
+  staat?: Staat;
+  staatTekst?: string;
+  children: ReactNode;
+  /** Wat over het scherm ligt (het blad Weggooien?, Wie ziet dit). */
+  laag?: ReactNode;
 }) {
   return (
-    <Scherm kop={<Kop links="terug" onLinks={terug} regels={kop} rechts={<Knop tekst={deelTekst} onPress={deel} uit={!kanDelen} style={{ marginRight: 12, paddingHorizontal: 18 }} />} />}>
-      <Band style={{ height: hoogte, padding: 12, alignItems: "center", justifyContent: "center", rowGap: 14 }}>
-        {voorwerp}
-        {beeldKnop ? <Onderstreept tekst={beeldKnop.tekst} onPress={beeldKnop.doe} style={{ paddingHorizontal: 14 }} /> : null}
-      </Band>
-      {regels.map((r, i) => (
-        <FormRegel key={`${r.label}-${i}`} r={r} />
-      ))}
-      {onderaan}
+    <Scherm
+      kop={<Kop links="sluiten" onLinks={sluit} regels={kop} />}
+      voet={
+        <Taakbalk
+          staat={staat}
+          tekst={staatTekst}
+          links={{ label: "← Vorige", onPress: vorige, soort: "stil", uit: staat === "bezig" }}
+          knoppen={[{ label: "Plaats", onPress: plaats, soort: "accent", uit: !kanPlaatsen }]}
+        />
+      }
+      laag={laag}
+    >
+      {children}
       <Naad />
     </Scherm>
+  );
+}
+
+/** Het voorwerp van stap 2 (de gekozen foto, 250 × 300) in het midden van een band. */
+export function NieuwVoorwerp({ children }: { children: ReactNode }) {
+  const c = useCat();
+  return <View style={{ flexShrink: 0, alignItems: "center", paddingTop: 20, paddingBottom: 12, borderTopWidth: NAAD, borderTopColor: c.naad }}>{children}</View>;
+}
+
+/** Een veld van stap 2: het label klein erboven, de invoer van 16 zonder lijn. */
+export function NieuwVeld({
+  label,
+  waarde,
+  zet,
+  plaatshouder,
+  meer = false,
+}: {
+  label: string;
+  waarde: string;
+  zet: (v: string) => void;
+  plaatshouder: string;
+  /** Meer regels (de tekst van een tekstbijdrage). */
+  meer?: boolean;
+}) {
+  const c = useCat();
+  return (
+    <View style={{ flexShrink: 0, rowGap: 6, paddingVertical: 14, paddingHorizontal: 12, borderTopWidth: NAAD, borderTopColor: c.naad }}>
+      <Text style={[kaartjeTekst, { color: c.label }]}>{label}</Text>
+      <TextInput
+        value={waarde}
+        onChangeText={zet}
+        placeholder={plaatshouder}
+        placeholderTextColor={c.tekstTweede}
+        accessibilityLabel={label}
+        multiline={meer}
+        style={
+          {
+            ...(meer ? { minHeight: 120, paddingVertical: 12, textAlignVertical: "top" } : { height: 44, paddingVertical: 0 }),
+            paddingHorizontal: 0,
+            borderWidth: 0,
+            backgroundColor: "transparent",
+            color: c.inkt,
+            ...tekst(16),
+            ...(Platform.OS === "web" ? { outlineStyle: "none" } : null),
+          } as unknown as TextStyle
+        }
+      />
+    </View>
+  );
+}
+
+/**
+ * Een keuze van stap 2 (Wie ziet dit): 60 hoog, de vraag links, het
+ * antwoord als kaartje en ›. Met `rechts` een schakelaar in plaats van het
+ * antwoord; zonder `open` en `rechts` alleen het antwoord.
+ */
+export function NieuwKeuze({ label, waarde, voor, open, rechts }: { label: string; waarde?: string; voor?: ReactNode; open?: () => void; rechts?: ReactNode }) {
+  const c = useCat();
+  const inhoud = (
+    <>
+      <Text numberOfLines={1} style={[tekst(16), { flex: 1, minWidth: 0, color: c.inkt }]}>
+        {label}
+      </Text>
+      {voor}
+      {waarde ? (
+        <Text numberOfLines={1} style={[kaartjeTekst, { color: c.label, maxWidth: 170 }]}>
+          {waarde}
+        </Text>
+      ) : null}
+      {rechts ?? (open ? <Text style={[tekst(18), { color: c.label }]}>›</Text> : null)}
+    </>
+  );
+  const vorm = { height: 60 + NAAD, flexShrink: 0, flexDirection: "row" as const, alignItems: "center" as const, columnGap: 12, paddingHorizontal: 12, borderTopWidth: NAAD, borderTopColor: c.naad };
+  return open ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={waarde ? `${label}: ${waarde}` : label} onPress={open} style={vorm}>
+      {inhoud}
+    </Pressable>
+  ) : (
+    <View style={vorm}>{inhoud}</View>
+  );
+}
+
+/**
+ * Weggooien? (ontwerp "Weggooien, licht"): het blad van glas dat ✕ opent
+ * als er iets is ingevuld. Weggooien in de gevarenkleur, Verder schrijven
+ * sluit het blad.
+ */
+export function WeggooienBlad({ open, sluit, weggooien, uitleg }: { open: boolean; sluit: () => void; weggooien: () => void; uitleg: string }) {
+  const c = useCat();
+  return (
+    <GlasBlad open={open} sluit={sluit} kop="Bijdrage weggooien?">
+      <Text style={[tekst(15, 400, 1.4), { paddingTop: 4, paddingHorizontal: 12, paddingBottom: 16, color: c.tekstTweede }]}>{uitleg}</Text>
+      <GlasRegel label="Weggooien" gevaar onPress={weggooien} />
+      <GlasRegel label="Verder schrijven" onPress={sluit} />
+    </GlasBlad>
   );
 }
 
@@ -360,66 +571,33 @@ export function NieuwFotoView({
 
 export type Instelling =
   | { soort: "groep"; titel: string }
-  | { soort: "regel"; label: string; waarde: string; open?: () => void; pijl?: boolean }
+  | { soort: "regel"; label: string; waarde: string; open?: () => void; pijl?: boolean; gevaar?: boolean }
   | { soort: "schakelaar"; label: string; waarde: string; aan: boolean; zet: (v: boolean) => void }
   | { soort: "keuze"; label: string; opties: { label: string; aan: boolean; kies: () => void }[] };
 
-export function InstellingenView({ kop, terug, regels }: { kop: Regel[]; terug: () => void; regels: Instelling[] }) {
-  const c = useCat();
+/**
+ * Instellingen (ontwerp "Instellingen, licht"): een subpagina van Jij. De
+ * groepen met een kop van 40, de regels als rijen van 60: de tekst links,
+ * de waarde in kaartjesletter rechts en ›. Een keuze (thema, stand, taal)
+ * toont wat gekozen is en opent een blad met de opties; een schakelaar
+ * staat rechts in zijn rij. `laag`: het blad Uitloggen?.
+ */
+export function InstellingenView({ kop, terug, regels, laag }: { kop: Regel[]; terug: () => void; regels: Instelling[]; laag?: ReactNode }) {
+  const [keuze, setKeuze] = useState<number | null>(null);
+  const open = keuze !== null ? regels[keuze] : null;
   return (
-    <Scherm kop={<Kop links="terug" onLinks={terug} regels={kop} />}>
+    <Scherm kop={<Kop links="terug" onLinks={terug} regels={kop} />} laag={laag}>
       {regels.map((r, i) => {
-        if (r.soort === "groep") {
-          return (
-            // 40 hoog plus 8 marge eronder: in het ontwerp komt de marge bovenop de hoogte.
-            <Band key={i} hoogte={40 + 8} style={{ justifyContent: "flex-end", paddingHorizontal: 12, paddingBottom: 8 }}>
-              <Text accessibilityRole="header" style={[kaartjeTekst, { color: c.inkt }]}>
-                {r.titel}
-              </Text>
-            </Band>
-          );
-        }
-        const label = <Text style={[kaartjeTekst, { color: c.label, width: 120 }]}>{r.label}</Text>;
-        const vorm = { flexDirection: "row" as const, alignItems: "center" as const, paddingHorizontal: 12 };
+        if (r.soort === "groep") return <GroepKop key={i} titel={r.titel} />;
         if (r.soort === "keuze") {
-          return (
-            <Band key={i} hoogte={56} style={vorm}>
-              {label}
-              {/* De opties vullen de rest van de rij: zo passen er drie naast een label, ook "Catalogus". */}
-              <View accessibilityRole="radiogroup" accessibilityLabel={r.label} style={{ flex: 1, minWidth: 0, flexDirection: "row" }}>
-                {r.opties.map((o) => (
-                  <Pressable
-                    key={o.label}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: o.aan }}
-                    onPress={o.kies}
-                    style={{ flex: 1, minWidth: 0, height: 36, paddingHorizontal: 4, alignItems: "center", justifyContent: "center", ...(o.aan ? { backgroundColor: c.inkt } : { borderWidth: 1, borderColor: c.inkt }) }}
-                  >
-                    <Text style={[kaartjeTekst, { color: o.aan ? c.tekstOpInkt : c.inkt }]}>{o.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </Band>
-          );
+          return <Rij key={i} label={r.label} waarde={r.opties.find((o) => o.aan)?.label ?? ""} onPress={() => setKeuze(i)} />;
         }
-        if (r.soort === "schakelaar") {
-          return (
-            <Band key={i} hoogte={56} style={vorm}>
-              {label}
-              <Text numberOfLines={1} style={[tekst(15), { color: c.inkt, flex: 1 }]}>{r.waarde}</Text>
-              <Schakelaar aan={r.aan} onWissel={r.zet} label={r.label} />
-            </Band>
-          );
-        }
-        return (
-          <Band key={i} hoogte={56} onPress={r.open} label={`${r.label} ${r.waarde}`.trim()} style={vorm}>
-            {label}
-            <Text numberOfLines={1} style={[tekst(15), { color: c.inkt, flex: 1 }]}>{r.waarde}</Text>
-            {r.pijl === false ? null : <Text style={[tekst(16), { color: c.inkt }]}>→</Text>}
-          </Band>
-        );
+        if (r.soort === "schakelaar") return <SchakelRij key={i} label={r.label} uitleg={r.waarde} aan={r.aan} zet={r.zet} />;
+        // Een regel zonder handeling (Versleuteling) of die zelf de handeling is (Uitloggen) heeft geen ›.
+        return <Rij key={i} label={r.label} waarde={r.waarde} onPress={r.open} gevaar={r.gevaar} pijl={r.pijl ?? (!!r.open && !r.gevaar)} />;
       })}
       <Naad />
+      <KeuzeBlad open={open?.soort === "keuze"} sluit={() => setKeuze(null)} kop={open?.soort === "keuze" ? open.label : ""} opties={open?.soort === "keuze" ? open.opties : []} />
     </Scherm>
   );
 }

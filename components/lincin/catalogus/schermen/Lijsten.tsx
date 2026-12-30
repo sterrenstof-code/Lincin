@@ -66,23 +66,35 @@ export function GesprekkenCatalogus({
   return <GesprekkenView hoofd={hoofd} rijen={rijen} stand={stand} onderaan={onderaan} />;
 }
 
-export function EventsCatalogus({ rijen, eerstvolgende, stand, onderaan }: { rijen: EventRij[]; eerstvolgende: string; stand: string | null; onderaan?: ReactNode }) {
-  const gepland = rijen.filter((r) => !r.voorbij).length;
+export function EventsCatalogus({
+  rijen,
+  eerstvolgende,
+  stand,
+  onderaan,
+  plan,
+}: {
+  rijen: EventRij[];
+  eerstvolgende: string;
+  stand: string | null;
+  onderaan?: ReactNode;
+  /** + in de kop: een nieuw event. */
+  plan?: () => void;
+}) {
+  const komend = rijen.filter((r) => !r.voorbij);
+  const gepland = komend.length;
+  // Ontwerp "Events, licht": Gepland, Eerstvolgende, Jij komt.
   const hoofd = useHoofd([
-    { label: "Lincin", waarde: "Events" },
-    { label: "Gepland", waarde: String(gepland) },
+    { label: "Gepland", waarde: `${gepland} ${gepland === 1 ? "event" : "events"}` },
     { label: "Eerstvolgende", waarde: eerstvolgende || "—" },
+    { label: "Jij komt", waarde: `${komend.filter((r) => r.jijKomt).length} van ${gepland}` },
   ]);
-  return <EventsView hoofd={hoofd} rijen={rijen} stand={stand} onderaan={onderaan} />;
+  return <EventsView hoofd={hoofd} rijen={rijen} stand={stand} onderaan={onderaan} plan={plan} />;
 }
 
-export function JijCatalogus({ beeld, regels, ingangen, themaStand }: { beeld: LincBeeld; regels: Regel[]; ingangen: Ingang[]; themaStand: string }) {
-  const hoofd = useHoofd([
-    { label: "Lincin", waarde: "Jij" },
-    { label: "Thema", waarde: "Catalogus" },
-    { label: "Stand", waarde: themaStand },
-  ]);
-  return <JijView hoofd={hoofd} beeld={beeld} regels={regels} ingangen={ingangen} />;
+/** Jij: het kaartje van de kop zegt naam, lincs en sinds (ontwerp "Jij, licht"). */
+export function JijCatalogus({ beeld, naam, regels, ingangen, onBeeld }: { beeld: LincBeeld; naam: string; regels: Regel[]; ingangen: Ingang[]; onBeeld?: () => void }) {
+  const hoofd = useHoofd(regels);
+  return <JijView hoofd={hoofd} beeld={beeld} naam={naam} ingangen={ingangen} onBeeld={onBeeld} />;
 }
 
 export function MeldingenCatalogus({
@@ -101,9 +113,8 @@ export function MeldingenCatalogus({
   return (
     <MeldingenView
       regels={[
-        { label: "Lincin", waarde: "Meldingen" },
+        { label: "Feed", waarde: "Meldingen" },
         { label: "Nieuw", waarde: String(nieuw) },
-        { label: "Totaal", waarde: String(rijen.length) },
       ]}
       terug={terug}
       allesGelezen={allesGelezen}

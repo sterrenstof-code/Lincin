@@ -26,8 +26,8 @@ export const VERLOOP_FOTO = "cubic-bezier(.2,.8,.2,1)";
 export const VERLOOP_PANEEL = "cubic-bezier(.3,.7,.25,1)";
 
 export const CSS = `
-.cd{--g:${L.vlak};--seam:${L.naad};--card:${L.kaart};--k:${L.inkt};--onk:${L.tekstOpInkt};--dim:${L.label};--two:${L.tekstTweede};--ph:${L.plaatshouder};--acc:${L.accent};--gevaar:${L.gevaar};--table:#141210;--glas:rgba(255,255,255,.7);--lijn:rgba(20,18,16,.1);--gids:rgba(20,18,16,.22)}
-.cd[data-stand=donker]{--g:${D.vlak};--seam:${D.naad};--card:${D.kaart};--k:${D.inkt};--onk:${D.tekstOpInkt};--dim:${D.label};--two:${D.tekstTweede};--ph:${D.plaatshouder};--gevaar:${D.gevaar};--table:#000000;--glas:rgba(43,41,38,.7);--lijn:rgba(255,255,255,.12);--gids:rgba(255,255,255,.25)}
+.cd{--g:${L.vlak};--seam:${L.naad};--card:${L.kaart};--k:${L.inkt};--onk:${L.tekstOpInkt};--dim:${L.label};--two:${L.tekstTweede};--ph:${L.plaatshouder};--acc:${L.accent};--gevaar:${L.gevaar};--table:#141210;--glas:rgba(255,255,255,.58);--lijn:rgba(20,18,16,.1);--gids:rgba(20,18,16,.22)}
+.cd[data-stand=donker]{--g:${D.vlak};--seam:${D.naad};--card:${D.kaart};--k:${D.inkt};--onk:${D.tekstOpInkt};--dim:${D.label};--two:${D.tekstTweede};--ph:${D.plaatshouder};--gevaar:${D.gevaar};--table:#000000;--glas:rgba(43,41,38,.58);--lijn:rgba(255,255,255,.12);--gids:rgba(255,255,255,.25)}
 .cd{position:relative;width:100%;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:var(--seam);color:var(--k);font-family:${FAMILIE};font-size:15px;line-height:normal;text-align:left;-webkit-font-smoothing:auto}
 .cd *,.cd *::before,.cd *::after{box-sizing:border-box}
 /* Alleen de bovenbalk, boven een pagina zonder desktopvorm (KolomKop); het menu mag eronder uitsteken. */
@@ -68,7 +68,9 @@ export const CSS = `
 .cd .act{height:44px;min-width:44px;padding:0 8px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
 .cd .act svg{transition:transform .18s}
 .cd .act:active svg{transform:scale(1.3)}
-.cd .dot{width:7px;height:7px;background:var(--acc);flex:none}
+.cd .dot{width:7px;height:7px;background:var(--acc);flex:none;border-radius:2px;animation:lpuls 2.4s ease-out infinite}
+/* het puntje klopt: een ring in de accentkleur die uitdijt en verdwijnt (zoals Klopt op de telefoon) */
+@keyframes lpuls{0%{box-shadow:0 0 0 0 rgba(224,112,90,.75)}70%,100%{box-shadow:0 0 0 11px rgba(224,112,90,0)}}
 .cd .grid{display:grid;gap:2px;flex:1;min-height:0}
 .cd .scroll{overflow:auto;min-height:0}
 .cd .main{min-height:0;min-width:0;display:flex;flex-direction:column;gap:2px;position:relative;flex:1}
@@ -128,7 +130,7 @@ export const CSS = `
 .cd label>.field{flex:none}
 .cd textarea.field{height:auto;min-height:96px;padding:10px 12px;line-height:1.5;resize:vertical;font:inherit;color:inherit;border-radius:0;outline:none}
 /* De lade: glas over de pagina, geen schaduw (ontwerp "Bijdrage open"). */
-.cd .drawer{position:fixed;top:0;right:0;bottom:0;width:${PANEEL}px;z-index:40;background:var(--glas);backdrop-filter:blur(24px) saturate(1.7);-webkit-backdrop-filter:blur(24px) saturate(1.7);border-left:1px solid rgba(255,255,255,.3);animation:cd-slide .42s ${VERLOOP_PANEEL}}
+.cd .drawer{position:fixed;top:0;right:0;bottom:0;width:${PANEEL}px;z-index:40;background:var(--glas);backdrop-filter:blur(32px) saturate(2.2);-webkit-backdrop-filter:blur(32px) saturate(2.2);border-left:1px solid rgba(255,255,255,.3);animation:cd-slide .42s ${VERLOOP_PANEEL}}
 .cd .drawer .panel{background:transparent}
 .cd .drawer.weg{animation:none;transform:translateX(100%);transition:transform .36s ${VERLOOP_PANEEL}}
 .cd .scrim{position:fixed;left:0;top:0;bottom:0;right:${PANEEL}px;z-index:39;cursor:pointer;background:none;border:0}
@@ -274,7 +276,7 @@ export const CSS = `
 @keyframes cd-ping{0%{opacity:.9;transform:scale(1)}80%,100%{opacity:0;transform:scale(1.35,1.6)}}
 
 /* in de bovenbalk: iets nieuw op een tabblad, een vierkantje van 6 zonder aantal */
-.cd .nieuwteken{width:6px;height:6px;flex:none;background:var(--acc);animation:cd-rise .3s ${VERLOOP_FOTO}}
+.cd .nieuwteken{width:6px;height:6px;flex:none;background:var(--acc);border-radius:2px;animation:lpuls 2.4s ease-out infinite}
 
 .cd .tel{min-width:20px;height:20px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;background:var(--acc);color:#fff;font-size:12px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;animation:cd-rise .3s ${VERLOOP_FOTO}}
 

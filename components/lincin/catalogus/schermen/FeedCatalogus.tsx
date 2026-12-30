@@ -9,6 +9,7 @@ import { getLang } from "@/lib/i18n";
 import { LIKE } from "@/lib/lincin/likes";
 import { displayName, relTime, shortDate, type CardPost } from "@/lib/lincin/model";
 import { openProfile } from "@/lib/lincin/desktop";
+import { useIsOnline } from "@/lib/online";
 
 import { CardVoorwerp, datumVan, titelVan } from "../kaart";
 import { useCatNav } from "../nav";
@@ -37,6 +38,9 @@ export function FeedCatalogus() {
   const nav = useCatNav();
   const breedte = useSchermBreedte();
   const [reactiesVan, setReactiesVan] = useState<string | null>(null);
+  // Geen verbinding, of de feed laadde niet: de balk boven de tabbalk, met "Opnieuw".
+  const online = useIsOnline();
+  const zonder = !online || f.feed.isError;
 
   const perId = useMemo(() => new Map(f.byTime.map((c) => [c.id, c])), [f.byTime]);
   const hart = (c: CardPost) => f.reactions.grouped(c.id).find((g) => g.emoji === LIKE);
@@ -116,7 +120,8 @@ export function FeedCatalogus() {
         nieuweMeldingen={nav.nieuweMeldingen}
         ongelezen={nav.ongelezen}
         laden={f.feed.isLoading}
-        fout={f.feed.isError && !f.cards.length ? { tekst: "De bijdragen laadden niet.", opnieuw: () => f.refresh() } : undefined}
+        fout={zonder && !f.cards.length ? { tekst: "De bijdragen laadden niet.", opnieuw: () => f.refresh() } : undefined}
+        verbinding={zonder ? { tekst: online ? "De feed laadde niet" : "Geen verbinding", opnieuw: () => void f.refresh(), bezig: f.feed.isFetching } : null}
         laag={reactiesVan ? <ReactiesBlad id={reactiesVan} onSluit={() => setReactiesVan(null)} /> : null}
         doe={{
           open: (id) => met(id, (c) => f.openPost(c)),

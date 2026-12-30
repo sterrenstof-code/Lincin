@@ -1,8 +1,8 @@
-import { createContext, useContext, type ReactNode, type Ref } from "react";
-import { ScrollView, View, type ScrollViewProps } from "react-native";
+import { createContext, useContext, useState, type ReactNode, type Ref } from "react";
+import { ScrollView, View, type LayoutChangeEvent, type ScrollViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useCat } from "./stijl";
+import { KOP_ZWEEF, useCat, VOET_ZWEEF } from "./stijl";
 
 /** Kop en voet zweven over de inhoud (glas); de inhoud schuift eronder door. */
 export type Zwevend = { boven: number; onder: number };
@@ -42,16 +42,33 @@ export function Scherm({
   laag?: ReactNode;
   children: ReactNode;
   scrollProps?: Omit<ScrollViewProps, "children">;
-  zwevend?: Zwevend;
+  /** Vaste maten voor kop en voet; zonder: gemeten. `false`: kop en voet in de stroom (oude vorm). */
+  zwevend?: Zwevend | false;
   scrollRef?: Ref<ScrollView>;
 }) {
   const c = useCat();
   const vast = useContext(VastCtx);
   const insets = useSafeAreaInsets();
-  if (zwevend) {
-    const boven = <View style={{ position: "absolute", left: 0, right: 0, top: 0, zIndex: 4 }}>{kop}</View>;
-    const onder = voet ? <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 3 }}>{voet}</View> : null;
-    const inhoud = { paddingTop: zwevend.boven, paddingBottom: zwevend.onder };
+  // Sinds het ontwerp "app vanuit de code" zweven kop en voet op elk
+  // scherm als glas. Zonder vaste maten meet het scherm ze zelf.
+  const [gemeten, setGemeten] = useState({ boven: KOP_ZWEEF, onder: voet ? VOET_ZWEEF : 0 });
+  if (zwevend !== false) {
+    const maat = zwevend ?? gemeten;
+    const meet = (k: "boven" | "onder") => (e: LayoutChangeEvent) => {
+      const h = Math.round(e.nativeEvent.layout.height);
+      if (!zwevend && h !== gemeten[k]) setGemeten((g) => ({ ...g, [k]: h }));
+    };
+    const boven = (
+      <View onLayout={meet("boven")} style={{ position: "absolute", left: 0, right: 0, top: 0, zIndex: 4 }}>
+        {kop}
+      </View>
+    );
+    const onder = voet ? (
+      <View onLayout={meet("onder")} style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 3 }}>
+        {voet}
+      </View>
+    ) : null;
+    const inhoud = { paddingTop: maat.boven, paddingBottom: voet ? maat.onder : 0 };
     if (vast) {
       return (
         <View testID="scherm" style={{ width: "100%", height: vast.hoogte, backgroundColor: c.vlak, position: "relative", overflow: "hidden" }}>

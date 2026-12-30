@@ -659,40 +659,48 @@ export default function EventDetailScreen() {
   if (catalogus && !desktop) {
     const mine = rsvp.mine(eventId);
     const voegToe = actions[actions.length - 1];
+    // Wat iemand antwoordde, voor de gastenrijen (ontwerp "Event, licht").
+    const antwoordVan = (userId: string) => rsvp.rsvps.find((r) => r.event_id === eventId && r.user_id === userId)?.status ?? null;
     return (
       <EventView
-        kop={[
-          { label: "Event", waarde: ev.name },
-          { label: "Wanneer", waarde: `${facts.day} ${facts.month}` },
-          { label: "Status", waarde: status },
-        ]}
         terug={() => safeBack(router, "/(app)/events")}
+        wanneer={`${facts.day} ${facts.month} · ${hhmm(ev.starts_at)}`}
+        waar={facts.place || "—"}
         cover={ev.cover_url ? { beeld: ev.cover_url, open: () => openLightbox({ uris: [ev.cover_url], author: ev.name, kind: "event", time: hhmm(ev.starts_at), title: ev.description ?? "" }) } : null}
-        dag={facts.day}
-        maand={facts.month}
         titelTekst={ev.name}
         regels={[
-          { label: "Wanneer", waarde: facts.when },
-          { label: "Waar", waarde: facts.place || "—" },
           { label: "Van", waarde: facts.host, profiel: facts.hostUsername },
           { label: "Gasten", waarde: String(ev.members_count) },
-          { label: "Toegang", waarde: facts.open ? "open" : "op verzoek" },
+          { label: "Status", waarde: isPast ? "voorbij" : mine === "yes" ? "je komt" : mine === "maybe" ? "misschien" : "nog niet geantwoord" },
         ]}
         omschrijving={facts.description}
         gasten={memberList.map((m) => {
-          const n = m.profile?.display_name ?? m.profile?.username ?? "?";
-          return { naam: n, beeld: m.profile?.avatar_url, kleur: lincKleur(m.user_id), initiaal: n.slice(0, 1).toUpperCase() };
+          const n = m.user_id === myUserId ? t.me : (m.profile?.display_name ?? m.profile?.username ?? "?");
+          const a = antwoordVan(m.user_id);
+          const status = a === "yes" ? "komt" : a === "maybe" ? "misschien" : "nog geen antwoord";
+          const handle = m.profile?.username;
+          return {
+            naam: n,
+            beeld: m.profile?.avatar_url,
+            kleur: lincKleur(m.user_id),
+            initiaal: n.slice(0, 1).toUpperCase(),
+            status: m.role === "host" ? `gastheer · ${status}` : status,
+            open: handle ? () => openProfile(handle) : undefined,
+          };
         })}
-        gastenOpen={() => setGuestsOpen(true)}
         antwoord={mine}
-        kom={() => rsvp.answer(eventId, mine === "yes" ? null : "yes")}
-        misschien={() => rsvp.answer(eventId, mine === "maybe" ? null : "maybe")}
-        telling={tally}
+        kom={() => rsvp.answer(eventId, "yes")}
+        kanNiet={() => rsvp.answer(eventId, null)}
         voorbij={isPast}
         voegToe={voegToe.onPress}
         voegToeTekst={voegToe.label}
         voegToeUit={voegToe.disabled}
-        handelingen={actions.slice(0, -1).map((a) => ({ label: a.label, doe: a.onPress }))}
+        // Achter ⋯: Misschien (stond naast "Ik kom"), dan wat je met het event kunt doen.
+        handelingen={[
+          ...(isPast ? [] : [{ label: mine === "maybe" ? "Niet meer misschien" : "Misschien", doe: () => rsvp.answer(eventId, mine === "maybe" ? null : "maybe") }]),
+          ...actions.slice(0, -1).map((a) => ({ label: a.label, doe: a.onPress })),
+          { label: `Gasten · ${memberList.length}`, doe: () => setGuestsOpen(true) },
+        ]}
         fout={error}
         melding="Foto's en video's van een event zijn niet end-to-end versleuteld, zoals je gesprekken wel zijn."
         leeg={

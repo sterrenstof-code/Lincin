@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 
 import { NAAD, tabTekst, useCat, VOET_ZWEEF, wazig } from "./stijl";
@@ -23,7 +23,7 @@ export function Tabbalk({
   ongelezen,
   feedNieuw = false,
   onKies,
-  glas = false,
+  glas = true,
 }: {
   actief: CatTab;
   ongelezen: boolean;
@@ -59,7 +59,7 @@ export function Tabbalk({
             ]}
           >
             {aan ? <View style={{ borderBottomWidth: 2, borderBottomColor: c.inkt, paddingBottom: 3 }}>{woord}</View> : woord}
-            {punt ? glas ? <Klopt /> : <View style={{ width: 6, height: 6, backgroundColor: c.accent, marginLeft: 6 }} /> : null}
+            {punt ? glas ? <Klopt style={{ marginLeft: 6 }} /> : <View style={{ width: 6, height: 6, backgroundColor: c.accent, marginLeft: 6 }} /> : null}
           </Pressable>
         );
       })}
@@ -67,23 +67,27 @@ export function Tabbalk({
   );
 }
 
-/** Het puntje dat klopt: een ring in de accentkleur die uitdijt en verdwijnt (1,8 s). */
-function Klopt() {
+/**
+ * Het puntje dat klopt: een ring in de accentkleur die uitdijt en verdwijnt
+ * (2,4 s), hoeken van 2. Bij Gesprekken in de tabbalk en bij de meldingen.
+ */
+export function Klopt({ maat = 6, style }: { maat?: number; style?: StyleProp<ViewStyle> }) {
   const c = useCat();
   const rustig = useReducedMotion();
   const t = useSharedValue(0);
   useEffect(() => {
     if (rustig) return;
-    t.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.ease) }), -1, false);
+    t.value = withRepeat(withTiming(1, { duration: 2400, easing: Easing.out(Easing.ease) }), -1, false);
   }, [rustig, t]);
   const ring = useAnimatedStyle(() => {
     const v = Math.min(1, t.value / 0.7);
-    return { transform: [{ scale: 1 + v * (22 / 6) }], opacity: 0.75 * (1 - v) };
+    return { transform: [{ scale: 1 + v * (22 / maat) }], opacity: 0.75 * (1 - v) };
   });
+  const vlak = { width: maat, height: maat, borderRadius: 2, backgroundColor: c.accent };
   return (
-    <View style={{ width: 6, height: 6, marginLeft: 6 }}>
-      <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, top: 0, width: 6, height: 6, backgroundColor: c.accent }, ring]} />
-      <View style={{ width: 6, height: 6, backgroundColor: c.accent }} />
+    <View pointerEvents="none" style={[{ width: maat, height: maat }, style]}>
+      <Animated.View style={[vlak, { position: "absolute", left: 0, top: 0 }, ring]} />
+      <View style={vlak} />
     </View>
   );
 }

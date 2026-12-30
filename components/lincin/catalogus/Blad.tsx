@@ -49,7 +49,7 @@ export function GlasBlad({ open, sluit, kop, label, children }: { open: boolean;
           accessibilityLabel={label ?? kop}
           style={[
             { width: "100%", maxWidth: 520, maxHeight: "86%", alignSelf: "center", backgroundColor: c.bladGlas, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,.3)", paddingBottom: insets.bottom },
-            wazig(24, 1.7),
+            wazig(32, 2.2),
           ]}
         >
           <View style={{ alignSelf: "center", width: 36, height: 4, marginTop: 8, backgroundColor: c.label }} />

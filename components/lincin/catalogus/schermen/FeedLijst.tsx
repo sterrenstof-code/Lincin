@@ -14,7 +14,7 @@ import { Kaartje, type Regel } from "../Kaartje";
 import { Kop, Meldingen, Plus } from "../Kop";
 import { Doorsturen, HartHoekig, Praat, Puntjes } from "../Pictogram";
 import { Scherm } from "../Scherm";
-import { kaartjeTekst, KOP_ZWEEF, letter, NAAD, tekst, titel, useCat, VOET_ZWEEF } from "../stijl";
+import { kaartjeTekst, KOP_ZWEEF, letter, NAAD, tekst, titel, useCat, VOET_ZWEEF, wazig } from "../stijl";
 import { Tabbalk, type CatTab } from "../Tabbalk";
 import { Linc } from "../Voorwerp";
 import type { LincBeeld } from "./LijstViews";
@@ -71,6 +71,7 @@ export function FeedLijst({
   ongelezen,
   laden = false,
   fout,
+  verbinding,
   laag,
   onScroll,
   doe,
@@ -81,6 +82,11 @@ export function FeedLijst({
   ongelezen: boolean;
   laden?: boolean;
   fout?: { tekst: string; opnieuw: () => void };
+  /**
+   * Geen verbinding (ontwerp "Geen verbinding, licht"): een balk van glas
+   * boven de tabbalk met de stand en "Opnieuw". `null`: alles in orde.
+   */
+  verbinding?: { tekst: string; opnieuw: () => void; bezig?: boolean } | null;
   /** Wat over de feed ligt: het reactieblad. */
   laag?: ReactNode;
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -124,17 +130,27 @@ export function FeedLijst({
       }
     />
   );
-  const voet = <Tabbalk glas actief="feed" ongelezen={ongelezen} onKies={doe.tab} />;
-  const zwevend = { boven: KOP_ZWEEF, onder: VOET_ZWEEF };
+  const tabbalk = <Tabbalk glas actief="feed" ongelezen={ongelezen} onKies={doe.tab} />;
+  // De verbindingsbalk staat in de voet, recht boven de tabbalk; de lijn schuift er ook onder door.
+  const voet = verbinding ? (
+    <>
+      <GeenVerbinding {...verbinding} />
+      {tabbalk}
+    </>
+  ) : (
+    tabbalk
+  );
+  const zwevend = { boven: KOP_ZWEEF, onder: VOET_ZWEEF + (verbinding ? VERBINDING_HOOG : 0) };
 
   let inhoud: ReactNode;
   if (fout && rijen.length === 0) {
     inhoud = (
       <View testID="band" style={{ flex: 1, borderTopWidth: NAAD, borderTopColor: c.naad, padding: 12, alignItems: "center", justifyContent: "center", rowGap: 20 }}>
         <Text style={[tekst(15, 400, 1.35), { color: c.inkt, textAlign: "center" }]}>{fout.tekst}</Text>
-        <Pressable accessibilityRole="button" onPress={fout.opnieuw} style={{ height: 44, paddingHorizontal: 18, borderWidth: 1, borderColor: c.inkt, justifyContent: "center" }}>
+        {/* Met de verbindingsbalk staat "Opnieuw" daar al; niet twee keer. */}
+        {verbinding ? null : <Pressable accessibilityRole="button" onPress={fout.opnieuw} style={{ height: 44, paddingHorizontal: 18, borderWidth: 1, borderColor: c.inkt, justifyContent: "center" }}>
           <Text style={[kaartjeTekst, { color: c.inkt }]}>Opnieuw</Text>
-        </Pressable>
+        </Pressable>}
       </View>
     );
   } else if (laden && rijen.length === 0) {
@@ -160,8 +176,47 @@ export function FeedLijst({
   );
 }
 
-/** Eén bijdrage in de feed. */
-function Blok({ r, doe, tik }: { r: FeedRij; doe: FeedDoe; tik: (id: string) => void }) {
+const VERBINDING_HOOG = 56;
+
+/** De balk boven de tabbalk als de feed geen verbinding heeft: de stand links, "Opnieuw" in inkt rechts. */
+function GeenVerbinding({ tekst: t, opnieuw, bezig = false }: { tekst: string; opnieuw: () => void; bezig?: boolean }) {
+  const c = useCat();
+  return (
+    <View
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      style={[
+        { height: VERBINDING_HOOG, flexDirection: "row", alignItems: "stretch", backgroundColor: c.bladGlas, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,.3)" },
+        wazig(24, 2.2),
+      ]}
+    >
+      <View style={{ flex: 1, minWidth: 0, justifyContent: "center", paddingHorizontal: 12 }}>
+        <Text numberOfLines={1} style={[tekst(15), { color: c.inkt }]}>
+          {t}
+        </Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: bezig, busy: bezig }}
+        disabled={bezig}
+        onPress={opnieuw}
+        style={{ paddingHorizontal: 16, justifyContent: "center", backgroundColor: c.inkt, opacity: bezig ? 0.6 : 1 }}
+      >
+        <Text style={{ ...letter(600), fontSize: 11, letterSpacing: 1.1, lineHeight: 11 * 1.7, textTransform: "uppercase", color: c.tekstOpInkt }}>Opnieuw</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Wat een bijdrage-blok kan: dezelfde handelingen in de feed en op de bijdragepagina. */
+export type BlokDoe = Pick<FeedDoe, "leuk" | "reacties" | "doorsturen" | "meer" | "profiel">;
+
+/**
+ * Eén bijdrage in de feed. Ook de bijdragepagina tekent hem zo (`pagina`):
+ * dan zonder ⋯ in de kop (die staat in de paginakop), zonder zoom en
+ * zonder "Bekijk alle n reacties" (die staan er al onder).
+ */
+export function Blok({ r, doe, tik, pagina = false }: { r: FeedRij; doe: BlokDoe; tik: (id: string) => void; pagina?: boolean }) {
   const c = useCat();
   const knop = { height: 44, paddingHorizontal: 10, flexDirection: "row" as const, alignItems: "center" as const, columnGap: 7 };
   return (
@@ -174,17 +229,19 @@ function Blok({ r, doe, tik }: { r: FeedRij; doe: FeedDoe; tik: (id: string) => 
           disabled={!r.gebruiker}
           onPress={() => r.gebruiker && doe.profiel(r.gebruiker)}
         >
-          <Linc maat={46} letterMaat={17} {...r.linc} />
+          <Linc maat={46} letterMaat={pagina ? 15 : 17} {...r.linc} />
         </Pressable>
         <Kaartje regels={r.regels} style={{ flex: 1 }} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Meer" onPress={() => doe.meer(r.id)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
-          <Puntjes kleur={c.inkt} />
-        </Pressable>
+        {pagina ? null : (
+          <Pressable accessibilityRole="button" accessibilityLabel="Meer" onPress={() => doe.meer(r.id)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+            <Puntjes kleur={c.inkt} />
+          </Pressable>
+        )}
       </View>
 
       <View style={{ alignItems: "center", paddingTop: 6, paddingBottom: 2 }}>
         <Pressable accessibilityRole="button" accessibilityLabel={r.label} accessibilityHint="Twee keer tikken: vind ik leuk" onPress={() => tik(r.id)} style={{ overflow: "hidden" }}>
-          {r.foto ? <Zoom>{r.voorwerp}</Zoom> : r.voorwerp}
+          {r.foto && !pagina ? <Zoom>{r.voorwerp}</Zoom> : r.voorwerp}
         </Pressable>
       </View>
 
@@ -215,7 +272,7 @@ function Blok({ r, doe, tik }: { r: FeedRij; doe: FeedDoe; tik: (id: string) => 
         )}
       </View>
 
-      <View style={{ paddingHorizontal: 30, paddingBottom: 12, rowGap: 4 }}>
+      <View style={{ paddingHorizontal: 30, paddingBottom: pagina ? 14 : 12, rowGap: 4 }}>
         {r.gelikedDoor ? (
           <Text style={[tekst(14, 400, 1.4), { color: c.inkt }]}>
             Geliked door <Text style={letter(600)}>{r.gelikedDoor.naam}</Text>
@@ -235,7 +292,7 @@ function Blok({ r, doe, tik }: { r: FeedRij; doe: FeedDoe; tik: (id: string) => 
             {r.bijschrift}
           </Text>
         ) : null}
-        {r.reacties > 0 ? (
+        {r.reacties > 0 && !pagina ? (
           <Pressable accessibilityRole="button" onPress={() => doe.reacties(r.id)} style={{ height: 28, justifyContent: "center", alignSelf: "flex-start" }}>
             <Text style={[kaartjeTekst, { color: c.inkt, textDecorationLine: "underline", textUnderlineOffset: 3 } as object]}>
               {r.reacties === 1 ? "Bekijk de reactie" : `Bekijk alle ${r.reacties} reacties`}

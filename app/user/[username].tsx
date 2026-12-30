@@ -269,7 +269,7 @@ export function UserProfileScreen({ username: usernameProp, embedded = false }: 
       const tekst = profile.isLoading ? t.loading : profile.isError ? "Het profiel laadde niet." : `Er is geen linc met de naam @${username}.`;
       return (
         <ProfielView
-          kop={[{ label: "Linc", waarde: profile.isLoading ? t.loading : `@${username}` }]}
+          kop={[{ label: "Profiel", waarde: profile.isLoading ? t.loading : `@${username}` }]}
           terug={() => safeBack(router, "/feed")}
           beeld={{ kleur: null, initiaal: "?" }}
           naam={profile.isLoading ? "" : `@${username}`}
@@ -283,8 +283,8 @@ export function UserProfileScreen({ username: usernameProp, embedded = false }: 
       <>
         <ProfielView
           kop={[
-            { label: "Linc", waarde: name },
-            { label: "Sinds", waarde: relation.kind === "friend" && relation.since ? String(new Date(relation.since).getFullYear()) : "—" },
+            { label: "Profiel", waarde: name },
+            { label: "Lincs sinds", waarde: relation.kind === "friend" && relation.since ? String(new Date(relation.since).getFullYear()) : "—" },
             { label: "Bijdragen", waarde: String(cards.length) },
           ]}
           terug={() => safeBack(router, "/feed")}
@@ -292,9 +292,16 @@ export function UserProfileScreen({ username: usernameProp, embedded = false }: 
           beeld={{ beeld: p?.avatar_url, kleur: lincKleur(p?.id), initiaal: initial }}
           naam={name}
           bio={bioLine(p?.bio)}
-          knoppen={acts.slice(0, 2).map((a) => ({ tekst: a.label.replace(/ →$/, ""), doe: a.onPress }))}
+          // Een linc: onderaan "Schrijf een bericht" (het gesprek), samen plannen als rij. Anders de knoppen van wie hij is.
+          bericht={relation.kind === "friend" ? acts[0].onPress : undefined}
+          rijen={relation.kind === "friend" ? acts.slice(1).map((a) => ({ label: a.label, doe: a.onPress })) : []}
+          knoppen={relation.kind === "friend" ? [] : acts.slice(0, 2).map((a) => ({ tekst: a.label.replace(/ →$/, ""), doe: a.onPress }))}
+          stand={posts.isLoading ? t.loading : null}
           stukken={cards.map((c) => ({
             id: c.id,
+            beeld: c.media.kind === "foto" ? c.media.uri : c.media.kind === "link" ? c.media.image : undefined,
+            cacheKey: c.media.kind === "foto" ? c.media.cacheKey : undefined,
+            kleur: c.media.kind === "kleur" ? c.media.hex : undefined,
             voorwerp: <CardVoorwerp card={c} plek="profiel" />,
             regels: [
               { label: "Titel", waarde: titelVan(c) },
@@ -312,6 +319,7 @@ export function UserProfileScreen({ username: usernameProp, embedded = false }: 
           }))}
         />
         <PrivateSheet target={sheet} onClose={() => setSheet(null)} />
+        {meerSheet}
       </>
     );
   }

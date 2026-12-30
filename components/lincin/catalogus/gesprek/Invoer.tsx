@@ -24,7 +24,7 @@ function GlasStrook({ children, rol }: { children: ReactNode; rol?: "status" }) 
   return (
     <View
       accessibilityRole={rol === "status" ? "alert" : undefined}
-      style={[{ height: 56, flexDirection: "row", alignItems: "stretch", backgroundColor: c.bladGlas, borderTopWidth: 1, borderTopColor: GLASRAND }, wazig(18, 1.7)]}
+      style={[{ height: 56, flexDirection: "row", alignItems: "stretch", backgroundColor: c.bladGlas, borderTopWidth: 1, borderTopColor: GLASRAND }, wazig(24, 2.2)]}
     >
       {children}
     </View>
@@ -79,7 +79,7 @@ export function Schrijfbalk({
           disabled={bezig || !kanSturen}
           style={{ width: 64, minHeight: 64, alignItems: "center", justifyContent: "center", backgroundColor: c.accent, opacity: bezig ? 0.6 : 1 }}
         >
-          <Text style={[kaartjeTekst, letter(600), { color: CATALOGUS.lincInkt }]}>{bezig ? "Bezig" : "Stuur"}</Text>
+          <Text style={[kaartjeTekst, letter(600), { fontSize: 11, lineHeight: 11 * 1.7, letterSpacing: 1.1, color: CATALOGUS.lincInkt }]}>{bezig ? "Bezig" : "Stuur"}</Text>
         </Pressable>
       ) : (
         <Pressable accessibilityRole="button" accessibilityLabel="Spraakbericht opnemen" onPress={onSpraak} disabled={uit} style={{ width: 64, minHeight: 64, alignItems: "center", justifyContent: "center", backgroundColor: c.vlak }}>
@@ -138,7 +138,7 @@ export type NoemRij = { naam: string; gebruiker: string; beeld?: Beeld; kleur?: 
 export function NoemLijst({ rijen, onKies }: { rijen: NoemRij[]; onKies: (gebruiker: string) => void }) {
   const c = useCat();
   return (
-    <View accessibilityLabel="Noem iemand" style={[{ backgroundColor: c.bladGlas, borderTopWidth: 1, borderTopColor: GLASRAND }, wazig(18, 1.7)]}>
+    <View accessibilityLabel="Noem iemand" style={[{ backgroundColor: c.bladGlas, borderTopWidth: 1, borderTopColor: GLASRAND }, wazig(24, 2.2)]}>
       <View style={{ height: 40, justifyContent: "center", paddingHorizontal: 12 }}>
         <Text style={[kaartjeTekst, { color: c.label }]}>Noem iemand</Text>
       </View>
@@ -185,7 +185,7 @@ export function EmojiPaneel({ emoji, onKies }: { emoji: string[]; onKies: (e: st
     );
   };
   return (
-    <View style={[{ backgroundColor: c.bladGlas }, wazig(18, 1.7)]}>
+    <View style={[{ backgroundColor: c.bladGlas }, wazig(24, 2.2)]}>
       <View accessibilityRole="tablist" style={{ height: 40, flexDirection: "row", columnGap: 24, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: c.haarlijn }}>
         {tabblad("emoji", "Emoji")}
         {tabblad("gif", "GIF", true)}

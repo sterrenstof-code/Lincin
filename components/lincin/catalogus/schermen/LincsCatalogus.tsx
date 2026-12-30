@@ -13,9 +13,10 @@ import { lincKleur } from "../stijl";
 import { LincsView } from "./LijstViews";
 
 /**
- * Mijn lincs (ontwerp 12) op echte gegevens: elke linc als voorwerp met het
- * aantal bijdragen dat je van hem nog niet zag. "+" en het laatste vak
- * openen het toevoegen (QR, je link, een naam zoeken) van het gewone scherm.
+ * Mijn lincs (ontwerp "Mijn lincs, licht") op echte gegevens: elke linc als
+ * rij, met sinds wanneer en het aantal bijdragen dat je van hem nog niet
+ * zag. "+" en de rij Verzoeken openen het toevoegen (QR, je link, een naam
+ * zoeken, verzoeken beantwoorden) van het gewone scherm.
  */
 /** Per linc: hoeveel bijdragen je van hem nog niet zag; telefoon en desktop. */
 export function useLincsRijen(lincs: FriendshipWithProfile[]) {
@@ -42,6 +43,7 @@ export function useLincsRijen(lincs: FriendshipWithProfile[]) {
       id: f.id,
       naam,
       gebruiker: f.other.username,
+      sinds: String(new Date(f.accepted_at ?? f.created_at).getFullYear()),
       nieuw: n ? String(n) : "—",
       linc: { beeld: f.other.avatar_url, kleur: lincKleur(f.other.id), initiaal: naam.slice(0, 1).toUpperCase() },
       open: () => (f.other.username ? router.push(`/user/${f.other.username}` as never) : undefined),
@@ -50,19 +52,19 @@ export function useLincsRijen(lincs: FriendshipWithProfile[]) {
   return { rijen, totaal };
 }
 
-export function LincsCatalogus({ lincs, toevoegen }: { lincs: FriendshipWithProfile[]; toevoegen: () => void }) {
+export function LincsCatalogus({ lincs, toevoegen, verzoeken }: { lincs: FriendshipWithProfile[]; toevoegen: () => void; verzoeken?: number }) {
   const terug = useTerug("/profile");
-  const { rijen, totaal } = useLincsRijen(lincs);
+  const { rijen } = useLincsRijen(lincs);
   return (
     <LincsView
       regels={[
-        { label: "Lincin", waarde: "Mijn lincs" },
-        { label: "Aantal", waarde: String(lincs.length) },
-        { label: "Nieuw", waarde: `${totaal} ${totaal === 1 ? "bijdrage" : "bijdragen"}` },
+        { label: "Jij", waarde: "Mijn lincs" },
+        { label: "Totaal", waarde: String(lincs.length) },
       ]}
       terug={terug}
       toevoegen={toevoegen}
       lincs={rijen}
+      verzoeken={verzoeken}
     />
   );
 }

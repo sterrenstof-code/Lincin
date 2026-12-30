@@ -1,22 +1,27 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { MentionsText } from "@/components/MentionsText";
 
-import { Band, Knop } from "../Delen";
+import { GlasBlad, GlasRegel } from "../Blad";
+import { Band } from "../Delen";
 import { Kaartje, type Regel } from "../Kaartje";
-import { Kop } from "../Kop";
+import { Kop, Meer, TekstKnop } from "../Kop";
 import { Scherm } from "../Scherm";
-import { kaartjeTekst, tekst, titel, useCat } from "../stijl";
+import { kaartjeTekst, NAAD, tekst, titel, useCat } from "../stijl";
+import { Taakbalk } from "../Taakbalk";
 import { Naad, Raster, Vak } from "../Vak";
 import { Foto, Linc } from "../Voorwerp";
 import type { LincBeeld } from "./LijstViews";
 
 /**
- * Een event in catalogus. Het ontwerp heeft dit scherm niet; het volgt de
- * bijdrage (05) en Events (03): de cover of het datumblad als voorwerp met
- * het kaartje ernaast, wie er komt, je antwoord, wat je kunt doen, en de
- * bijdragen in het raster van de home.
+ * Een event (ontwerp "Event, licht": Events › Event).
+ *
+ * Een kop van glas (Events · Event, Wanneer, Waar) met ⋯ voor wat je met
+ * het event kunt doen. Daaronder de naam groot (40), het kaartje Van,
+ * Gasten, Status, en de gasten als rijen met hun antwoord. Onderaan de
+ * taakbalk: je antwoord links, "Kan niet" en "Ik kom" rechts. De bijdragen
+ * van het event staan onder de gasten, in het raster van de home.
  */
 
 export type EventBijdrage = {
@@ -29,23 +34,27 @@ export type EventBijdrage = {
   verwijder?: () => void;
 };
 
-export type EventHandeling = { label: string; rechts?: string; doe: () => void; uit?: boolean };
+export type EventHandeling = { label: string; doe: () => void; uit?: boolean; gevaar?: boolean };
+
+export type EventGast = LincBeeld & {
+  naam: string;
+  /** Wat hij antwoordde: "komt", "misschien", "nog geen antwoord" (met "gastheer" ervoor). */
+  status: string;
+  open?: () => void;
+};
 
 export function EventView({
-  kop,
   terug,
+  wanneer,
+  waar,
   cover,
-  dag,
-  maand,
   titelTekst,
   regels,
   omschrijving,
   gasten,
-  gastenOpen,
   antwoord,
   kom,
-  misschien,
-  telling,
+  kanNiet,
   voorbij,
   voegToe,
   voegToeTekst,
@@ -57,108 +66,135 @@ export function EventView({
   leeg,
   lagen,
 }: {
-  kop: Regel[];
   terug: () => void;
+  wanneer: string;
+  waar: string;
   cover?: { beeld: string; open: () => void } | null;
-  dag: string;
-  maand: string;
   titelTekst: string;
+  /** Het kaartje onder de naam: Van, Gasten, Status. */
   regels: Regel[];
   omschrijving?: string | null;
-  gasten: (LincBeeld & { naam: string })[];
-  gastenOpen: () => void;
+  gasten: EventGast[];
   antwoord: "yes" | "maybe" | null;
   kom: () => void;
-  misschien: () => void;
-  telling: string;
+  /** "Kan niet": je antwoord weg. */
+  kanNiet: () => void;
   voorbij: boolean;
   voegToe: () => void;
   voegToeTekst: string;
   voegToeUit?: boolean;
+  /** Wat achter ⋯ staat: Misschien, Kopieer link, Uitnodigen, Bewerk, Instellingen. */
   handelingen: EventHandeling[];
   fout?: string | null;
   melding: string;
   bijdragen: EventBijdrage[];
   /** Tekst als er (nog) niets te zien is: vergrendeld of leeg. */
   leeg?: { titel: string; tekst: string } | null;
-  /** Bladen die over het scherm schuiven (gasten, instellingen, toevoegen). */
+  /** Bladen die over het scherm schuiven (instellingen, toevoegen). */
   lagen?: ReactNode;
 }) {
   const c = useCat();
-  const keuze = (label: string, aan: boolean, doe: () => void) => (
-    <Pressable
-      key={label}
-      accessibilityRole="radio"
-      accessibilityState={{ selected: aan, disabled: voorbij }}
-      disabled={voorbij}
-      onPress={doe}
-      style={{ flex: 1, height: 44, alignItems: "center", justifyContent: "center", opacity: voorbij ? 0.5 : 1, ...(aan ? { backgroundColor: c.inkt } : { borderWidth: 1, borderColor: c.inkt }) }}
-    >
-      <Text style={[kaartjeTekst, { color: aan ? c.tekstOpInkt : c.inkt }]}>{label}</Text>
-    </Pressable>
+  const [menu, setMenu] = useState(false);
+  const stand = voorbij ? "Voorbij" : antwoord === "yes" ? "Je komt" : antwoord === "maybe" ? "Misschien" : "Nog niet geantwoord";
+  const kop = (
+    <Kop
+      links="terug"
+      onLinks={terug}
+      regels={[
+        { label: "Events", waarde: "Event" },
+        { label: "Wanneer", waarde: wanneer },
+        { label: "Waar", waarde: waar },
+      ]}
+      rechts={<Meer onPress={() => setMenu(true)} />}
+    />
   );
+  const voet = (
+    <Taakbalk
+      tekst={stand}
+      knoppen={[
+        { label: "Kan niet", soort: "stil", onPress: kanNiet, uit: voorbij },
+        { label: "Ik kom", soort: "hoofd", onPress: kom, uit: voorbij || antwoord === "yes" },
+      ]}
+    />
+  );
+  const kop40 = { height: 40 + NAAD, flexDirection: "row" as const, alignItems: "center" as const, justifyContent: "space-between" as const, paddingLeft: 12 };
+
   return (
-    <Scherm kop={<Kop links="terug" onLinks={terug} regels={kop} />}>
-      <Band style={{ paddingTop: 28, paddingHorizontal: 12, paddingBottom: 12, alignItems: "center", rowGap: 24 }}>
+    <Scherm
+      kop={kop}
+      voet={voet}
+      laag={
+        <>
+          <GlasBlad open={menu} sluit={() => setMenu(false)} kop={titelTekst} label="Handelingen voor dit event">
+            {handelingen.map((h) => (
+              <GlasRegel
+                key={h.label}
+                label={h.label}
+                gevaar={h.gevaar}
+                onPress={() => {
+                  setMenu(false);
+                  // Eerst het blad dicht; een blad dat meteen erna opent (Instellingen, Voeg toe) botst er anders mee.
+                  if (!h.uit) setTimeout(h.doe, 60);
+                }}
+              />
+            ))}
+          </GlasBlad>
+          {lagen}
+        </>
+      }
+    >
+      <Band style={{ paddingTop: 28, paddingHorizontal: 12, paddingBottom: 20, rowGap: 16 }}>
         {cover ? (
-          <Pressable accessibilityRole="imagebutton" accessibilityLabel={titelTekst} onPress={cover.open}>
+          <Pressable accessibilityRole="imagebutton" accessibilityLabel={titelTekst} onPress={cover.open} style={{ alignSelf: "center" }}>
             <Foto b={250} h={300} beeld={cover.beeld} />
           </Pressable>
-        ) : (
-          <View testID="voorwerp" style={{ width: 160, height: 200, backgroundColor: c.kaart, alignItems: "center", justifyContent: "center", rowGap: 6 }}>
-            <Text style={[titel(96, 0.8), { color: c.inkt }]}>{dag}</Text>
-            <Text style={[kaartjeTekst, { color: c.inkt }]}>{maand}</Text>
-          </View>
-        )}
-        <View style={{ alignSelf: "stretch", rowGap: 12 }}>
-          <Text accessibilityRole="header" style={[titel(44, 0.92), { color: c.inkt }]}>
-            {titelTekst}
-          </Text>
-          <Kaartje regels={regels} />
-          {omschrijving ? <MentionsText text={omschrijving} style={[tekst(15, 400, 1.35), { color: c.inkt }]} /> : null}
-        </View>
-      </Band>
-
-      <Band hoogte={60} onPress={gastenOpen} label={`Gasten, ${gasten.length}`} style={{ flexDirection: "row", alignItems: "center", columnGap: 12, paddingHorizontal: 12 }}>
-        <View style={{ flexDirection: "row", columnGap: 3 }}>
-          {gasten.slice(0, 7).map((g, i) => (
-            <Linc key={i} maat={28} letterMaat={10} {...g} />
-          ))}
-        </View>
-        <Text numberOfLines={1} style={[tekst(15, 500), { color: c.inkt, flex: 1 }]}>
-          {gasten.length > 7 ? `+${gasten.length - 7}` : ""}
+        ) : null}
+        <Text accessibilityRole="header" style={[titel(40, 0.95), { color: c.inkt }]}>
+          {titelTekst}
         </Text>
-        <Text style={[kaartjeTekst, { color: c.label }]}>{`Gasten · ${gasten.length} →`}</Text>
+        <Kaartje regels={regels} />
+        {omschrijving ? <MentionsText text={omschrijving} style={[tekst(15, 400, 1.35), { color: c.inkt }]} /> : null}
       </Band>
 
-      <Band style={{ padding: 12, rowGap: 8 }}>
-        <View accessibilityRole="radiogroup" accessibilityLabel="Kom je?" style={{ flexDirection: "row", columnGap: 8 }}>
-          {keuze("Ik kom", antwoord === "yes", kom)}
-          {keuze("Misschien", antwoord === "maybe", misschien)}
-        </View>
-        <Text style={[kaartjeTekst, { color: c.label }]}>{voorbij ? "Voorbij" : telling || "Nog niemand antwoordde"}</Text>
+      <Band style={kop40}>
+        <Text accessibilityRole="header" style={[kaartjeTekst, { color: c.label }]}>
+          Gasten
+        </Text>
       </Band>
-
-      <Band style={{ padding: 12 }}>
-        <Knop tekst={voegToeTekst} pijl onPress={voegToe} uit={voegToeUit} breedte="100%" />
-      </Band>
-      {handelingen.map((h) => (
-        <Band key={h.label} hoogte={60} onPress={h.uit ? undefined : h.doe} label={h.label} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, opacity: h.uit ? 0.5 : 1 }}>
-          <Text style={[tekst(15, 500), { color: c.inkt }]}>{h.label}</Text>
-          <Text style={[kaartjeTekst, { color: c.label }]}>{h.rechts ?? "→"}</Text>
+      {gasten.map((g, i) => (
+        <Band
+          key={`${g.naam}-${i}`}
+          hoogte={72}
+          onPress={g.open}
+          label={g.open ? `${g.naam}, ${g.status}` : undefined}
+          style={{ flexDirection: "row", alignItems: "center", columnGap: 12, paddingHorizontal: 12 }}
+        >
+          <Linc maat={48} letterMaat={16} {...g} />
+          <View style={{ flex: 1, minWidth: 0, rowGap: 3 }}>
+            <Text numberOfLines={1} style={[tekst(16, 500), { color: c.inkt }]}>
+              {g.naam}
+            </Text>
+            <Text numberOfLines={1} style={[tekst(13), { color: c.tekstTweede }]}>
+              {g.status}
+            </Text>
+          </View>
         </Band>
       ))}
+
       {fout ? (
         <Band style={{ padding: 12 }}>
           <Text style={[tekst(15, 400, 1.35), { color: c.gevaar }]}>{fout}</Text>
         </Band>
       ) : null}
 
-      {/* 40 hoog plus 8 marge eronder, zoals een groep in Instellingen (11). */}
-      <Band hoogte={40 + 8} style={{ justifyContent: "flex-end", paddingHorizontal: 12, paddingBottom: 8 }}>
-        <Text accessibilityRole="header" style={[kaartjeTekst, { color: c.inkt }]}>
+      {/* De bijdragen van het event: een kop van 40 zoals Gasten, met "Voeg toe" rechts. */}
+      <Band style={kop40}>
+        <Text accessibilityRole="header" style={[kaartjeTekst, { color: c.label }]}>
           {`Bijdragen · ${bijdragen.length}`}
         </Text>
+        <View style={{ opacity: voegToeUit ? 0.4 : 1 }} pointerEvents={voegToeUit ? "none" : "auto"}>
+          <TekstKnop tekst={voegToeTekst} onPress={voegToe} />
+        </View>
       </Band>
       {leeg ? (
         <Band style={{ padding: 12, rowGap: 6 }}>
@@ -178,8 +214,6 @@ export function EventView({
         <Text style={[tekst(13, 400, 1.35), { color: c.tekstTweede }]}>{melding}</Text>
       </Band>
       <Naad />
-      {lagen}
     </Scherm>
   );
 }
-

@@ -122,21 +122,22 @@ function YouMobile() {
     return (
       <JijCatalogus
         beeld={{ beeld: p?.avatar_url, kleur: lincKleur(myUserId), initiaal: name.slice(0, 1).toUpperCase() }}
+        naam={name}
         regels={[
           { label: "Naam", waarde: name },
           { label: "Lincs", waarde: String(lincs) },
-          { label: "Bijdragen", waarde: String(posts.data?.length ?? 0) },
           { label: "Sinds", waarde: String(since.getFullYear()) },
         ]}
-        themaStand={scheme === "dark" ? "Donker" : "Licht"}
+        onBeeld={() => router.push("/profile-edit")}
         ingangen={[
-          // Je foto en naam: meteen vanaf Jij, niet pas onderaan Instellingen.
-          { label: "Profiel en foto", rechts: "Bewerken →", open: () => router.push("/profile-edit") },
-          ...(eigen ? [{ label: "Mijn bijdragen", rechts: `${posts.data?.length ?? 0} →`, open: () => router.push(eigen as never) }] : []),
-          { label: "Mijn lincs", rechts: pendingIn > 0 ? `${pendingIn} ${t.waitsForYou} →` : `${lincs} →`, open: () => router.push("/friends") },
-          { label: "Thema en stand", rechts: "Catalogus →", open: () => router.push("/settings" as never) },
-          { label: "Instellingen", rechts: "Privé, meldingen →", open: () => router.push("/settings" as never) },
-          { label: t.myQr, rechts: "→", open: () => router.push("/qr-code") },
+          // De rijen van het ontwerp; de waarde zonder pijl, de rij tekent zelf een ›.
+          ...(eigen ? [{ label: "Mijn bijdragen", rechts: String(posts.data?.length ?? 0), open: () => router.push(eigen as never) }] : []),
+          { label: "Mijn lincs", rechts: pendingIn > 0 ? `${pendingIn} ${t.waitsForYou}` : String(lincs), open: () => router.push("/friends") },
+          { label: "Thema en stand", rechts: `Catalogus · ${scheme === "dark" ? "donker" : "licht"}`, open: () => router.push("/settings" as never) },
+          { label: "Instellingen", rechts: "", open: () => router.push("/settings" as never) },
+          // Niet in het ontwerp, wel in de app: je foto en naam meteen vanaf Jij, en je QR-code.
+          { label: "Profiel en foto", rechts: "Bewerken", open: () => router.push("/profile-edit") },
+          { label: t.myQr, rechts: "", open: () => router.push("/qr-code") },
         ]}
       />
     );

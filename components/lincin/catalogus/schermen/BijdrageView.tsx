@@ -1,31 +1,29 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 
-import { MentionsText } from "@/components/MentionsText";
+import { CATALOGUS } from "@/lib/design/theme";
 
-import { Band, Invoer, Onderstreept } from "../Delen";
-import { Kaartje, type Regel } from "../Kaartje";
+import { GlasBlad, GlasRegel } from "../Blad";
+import { Veld } from "../Delen";
+import type { Regel } from "../Kaartje";
 import { Kop, Meer } from "../Kop";
-import { Ballon, Hart } from "../Pictogram";
+import { Kruis } from "../Pictogram";
 import { Scherm } from "../Scherm";
-import { kaartjeTekst, tekst, titel, useCat } from "../stijl";
+import { kaartjeTekst, letter, NAAD, tekst, useCat, VOET_ZWEEF, wazig } from "../stijl";
 import { Naad } from "../Vak";
-import { Linc } from "../Voorwerp";
-import { TelKnop } from "./HomeView";
+import { Blok, type FeedRij } from "./FeedLijst";
 import type { LincBeeld } from "./LijstViews";
+import { ReactieRij } from "./ReactiesBlad";
 
 /**
- * Bijdrage (ontwerp 3e, schermen 05, 14, 15 en 16).
+ * Bijdrage (ontwerp "Bijdrage, licht": Feed › Bijdrage).
  *
- * Het stuk groot als voorwerp, het kaartje ernaast, en de reacties op
- * dezelfde pagina. (Maten zoals het ontwerp: een rand komt bovenop de
- * hoogte, vandaar de `+ 1` en `+ 2`.) De pagina opent rustig (05): een groot beeld, de reacties
- * zonder knoppen. De eerste handeling — het hartje, de ballon, een tik op
- * een reactie, ⋯ — zet haar in de actieve vorm (14–16): het beeld iets
- * kleiner, "Bericht aan …" in de actierij, wie het leuk vond eronder, en
- * per reactie een hartje en "Antwoord". Een antwoord springt in onder zijn
- * reactie; het invoerveld zegt op wie je antwoordt (15). ⋯ dimt de pagina
- * en schuift de handelingen van onder in beeld (16).
+ * De pagina ziet eruit als de bijdrage in de feed (`Blok` uit FeedLijst):
+ * de maker met zijn kaartje, het voorwerp, Leuk / n reacties / Stuur door,
+ * wie het leuk vond en het bijschrift. Daaronder "Reacties · n" en de
+ * reacties zelf (`ReactieRij`, zoals in het reactieblad: hartje, Antwoord,
+ * Emoji). Onderaan een balk van glas met het veld en "Plaats". ⋯ in de kop
+ * opent de handelingen als blad; ernaast tikken sluit het.
  */
 
 export type Reactie = {
@@ -57,272 +55,171 @@ export type BijdrageDoe = {
   meer: () => void;
   sluitMenu: () => void;
   leuk: () => void;
+  /** Twee keer tikken op het beeld: alleen aanzetten. */
+  dubbel?: () => void;
+  /** "n reacties": naar het veld. */
   reacties: () => void;
+  /** Stuur door: een bericht aan de maker over deze bijdrage. */
   bericht?: () => void;
-  wakker: () => void;
   leukReactie: (id: string) => void;
+  /** Een emoji op een reactie. */
+  kies?: (id: string, emoji: string) => void;
   antwoord: (id: string) => void;
   stopAntwoord: () => void;
-  /** Naar het profiel van iemand (een beeld of naam bij een reactie). */
+  /** Naar het profiel van iemand (een beeld of naam). */
   profiel?: (gebruiker: string) => void;
   tekst: (v: string) => void;
   stuur: () => void;
-  openLeukDoor?: () => void;
 };
 
 export function BijdrageView({
   kop,
-  voorwerp,
-  titelTekst,
-  regels,
-  actief,
-  hartjes,
-  vindIkLeuk,
-  aantalReacties,
-  berichtAan,
-  leukDoor,
+  rij,
+  totaal,
   reacties,
   antwoordAan,
   invoer,
   focus,
-  onder,
-  menu,
+  boven,
   meer,
+  menu,
   doe,
 }: {
   kop: Regel[];
-  /** Het voorwerp op zijn maat: 290 × 370 rustig, 270 × 340 actief. */
-  voorwerp: ReactNode;
-  titelTekst: string;
-  regels: Regel[];
-  actief: boolean;
-  hartjes: number | string;
-  vindIkLeuk: boolean;
-  aantalReacties: number | string;
-  /** De naam in "Bericht aan …"; leeg bij je eigen bijdrage. */
-  berichtAan: string | null;
-  leukDoor: { gezichten: LincBeeld[]; zin: string } | null;
+  /** De bijdrage in de vorm van de feed; `null` zolang ze laadt (of niet laadde). */
+  rij: FeedRij | null;
+  totaal: number;
+  /** Plat, antwoorden direct onder hun reactie (`antwoord: true`). */
   reacties: Reactie[];
   antwoordAan: string | null;
   invoer: string;
   /** Verandert dit getal, dan krijgt het invoerveld de focus. */
   focus?: number;
-  /** Het bijschrift en de tekst van de bijdrage, onder het stuk (staan niet in het ontwerp, maar horen bij de bijdrage). */
-  onder?: string;
-  /** Iets na de reacties: "meer reacties", of het bewerkformulier. */
+  /** Iets op de plek van de bijdrage: laden, fout, of het bewerkformulier. */
+  boven?: ReactNode;
+  /** Iets na de reacties: "meer reacties". */
   meer?: ReactNode;
   menu: { kop: string; regels: MenuRegel[] } | null;
   doe: BijdrageDoe;
 }) {
   const c = useCat();
-  const knop = (aan: boolean, pictogram: ReactNode, getal: number | string, label: string, onPress: () => void) =>
-    actief ? (
-      <TelKnop label={label} aan={aan} onPress={onPress}>
-        {pictogram}
-        <Text style={[tekst(14, 600), { color: c.inkt }]}>{getal}</Text>
-      </TelKnop>
-    ) : (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ selected: aan }}
-        onPress={onPress}
-        style={{ height: 44, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", columnGap: 8 }}
-      >
-        {pictogram}
-        <Text style={[tekst(15, 600), { color: c.inkt }]}>{getal}</Text>
-      </Pressable>
-    );
-  const hartKnop = knop(vindIkLeuk, <Hart kleur={c.inkt} vol={vindIkLeuk} vulling={c.accent} />, hartjes, vindIkLeuk ? "Vind ik niet meer leuk" : "Vind ik leuk", doe.leuk);
-  const ballonKnop = knop(false, <Ballon kleur={c.inkt} />, aantalReacties, "Reacties", doe.reacties);
+  const [emojiOpen, setEmojiOpen] = useState<string | null>(null);
 
-  const voet = (
-    <>
-      {antwoordAan ? (
-        <View style={{ height: 36 + 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingLeft: 12, paddingRight: 4, backgroundColor: c.kaart, borderBottomWidth: 1, borderBottomColor: c.vlak }}>
-          <Text style={[kaartjeTekst, { color: c.inkt }]}>Antwoord aan {antwoordAan}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Stop met antwoorden" onPress={doe.stopAntwoord} style={{ width: 44, height: 36, alignItems: "center", justifyContent: "center" }}>
-            <Text style={[tekst(14), { color: c.inkt }]}>✕</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      <Invoer
-        waarde={invoer}
-        onWaarde={doe.tekst}
-        plaatshouder={antwoordAan ? `Antwoord aan ${antwoordAan}` : "Schrijf een reactie"}
-        onStuur={doe.stuur}
-        focus={focus}
-      />
-    </>
-  );
+  // Eén tik op het beeld doet niets meer (je bent er al); twee tikken is een hartje, zoals in de feed.
+  const vorige = useRef(0);
+  const tik = () => {
+    const nu = Date.now();
+    if (nu - vorige.current < 280) {
+      vorige.current = 0;
+      (doe.dubbel ?? doe.leuk)();
+      return;
+    }
+    vorige.current = nu;
+  };
+  useEffect(() => setEmojiOpen(null), [reacties.length]);
 
-  const laag = menu ? (
-    <View style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}>
-      <Pressable accessibilityLabel="Sluit het menu" onPress={doe.sluitMenu} style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, backgroundColor: c.dimlaag }} />
-      <View accessibilityRole="menu" accessibilityLabel="Handelingen voor deze bijdrage" style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: c.kaart }}>
-        <View style={{ height: 44, justifyContent: "center", paddingHorizontal: 16 }}>
-          <Text style={[kaartjeTekst, { color: c.label }]}>{menu.kop}</Text>
-        </View>
-        {menu.regels.map((m) => (
-          <Pressable
-            key={m.label}
-            accessibilityRole="menuitem"
-            onPress={m.doe}
-            style={{ height: 56 + 1, justifyContent: "center", paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: c.vlak }}
-          >
-            <Text style={[tekst(16), { color: m.gevaar ? c.gevaar : c.inkt }]}>{m.label}</Text>
-          </Pressable>
-        ))}
-        <Pressable testID="band" accessibilityRole="button" onPress={doe.sluitMenu} style={{ height: 60 + 2, alignItems: "center", justifyContent: "center", borderTopWidth: 2, borderTopColor: c.vlak }}>
-          <Text style={[kaartjeTekst, { color: c.inkt }]}>Annuleer</Text>
-        </Pressable>
-      </View>
-    </View>
-  ) : null;
+  const voet = <ReactieBalk antwoordAan={antwoordAan} invoer={invoer} focus={focus} doe={doe} />;
 
   return (
-    <Scherm kop={<Kop links="terug" onLinks={doe.terug} regels={kop} rechts={<Meer onPress={doe.meer} />} />} voet={voet} laag={laag}>
-      <Band style={{ paddingTop: actief ? 24 : 28, paddingHorizontal: 12, paddingBottom: 12, alignItems: "center", rowGap: actief ? 20 : 24 }}>
-        {voorwerp}
-        <View style={{ alignSelf: "stretch", flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", columnGap: 12 }}>
-          <Text style={[titel(44, 0.9), { color: c.inkt, flexShrink: 1 }]}>{titelTekst}</Text>
-          <View style={{ width: 150, flexShrink: 0 }}>
-            <Kaartje regels={regels} />
-          </View>
-        </View>
-      </Band>
-      {onder ? (
-        <Band style={{ padding: 12 }}>
-          <MentionsText text={onder} style={[tekst(15, 400, 1.35), { color: c.inkt }]} />
-        </Band>
+    <Scherm
+      kop={<Kop links="terug" onLinks={doe.terug} regels={kop} rechts={rij ? <Meer onPress={doe.meer} /> : null} />}
+      voet={voet}
+      laag={
+        <GlasBlad open={!!menu} sluit={doe.sluitMenu} kop={menu?.kop ?? ""} label="Handelingen voor deze bijdrage">
+          {menu?.regels.map((m) => <GlasRegel key={m.label} label={m.label} gevaar={m.gevaar} onPress={m.doe} />)}
+        </GlasBlad>
+      }
+    >
+      {rij ? (
+        <Blok
+          r={rij}
+          pagina
+          tik={tik}
+          doe={{
+            leuk: doe.leuk,
+            reacties: doe.reacties,
+            doorsturen: () => doe.bericht?.(),
+            meer: doe.meer,
+            profiel: (g) => doe.profiel?.(g),
+          }}
+        />
       ) : null}
-      {actief ? (
-        <Band testID="band actierij" hoogte={52} style={{ flexDirection: "row", alignItems: "center", columnGap: 6, paddingHorizontal: 4 }}>
-          {hartKnop}
-          {ballonKnop}
-          <View style={{ flex: 1 }} />
-          {berichtAan && doe.bericht ? <Onderstreept tekst={`Bericht aan ${berichtAan}`} onPress={doe.bericht} style={{ paddingHorizontal: 8 }} /> : null}
-        </Band>
-      ) : (
-        <Band style={{ paddingHorizontal: 2 }}>
-          <View testID="actierij" style={{ height: 52, flexDirection: "row", alignItems: "center", columnGap: 10, paddingHorizontal: 2 }}>
-            {hartKnop}
-            {ballonKnop}
+      {boven}
+      {rij ? (
+        <>
+          <View testID="band" style={{ height: 40 + NAAD, justifyContent: "center", paddingHorizontal: 12, borderTopWidth: NAAD, borderTopColor: c.naad }}>
+            <Text accessibilityRole="header" style={[kaartjeTekst, { color: c.label }]}>
+              {`Reacties · ${totaal}`}
+            </Text>
           </View>
-        </Band>
-      )}
-      {actief && leukDoor ? (
-        <Band hoogte={52} onPress={doe.openLeukDoor} label={leukDoor.zin} style={{ flexDirection: "row", alignItems: "center", columnGap: 10, paddingHorizontal: 12 }}>
-          <View style={{ flexDirection: "row" }}>
-            {leukDoor.gezichten.map((g, i) => (
-              <Linc
-                key={i}
-                maat={28}
-                letterMaat={11}
-                {...g}
-                testID={g.beeld ? "voorwerp" : "linc"}
-                // Een foto schuift 6 over zijn voorganger, met een rand in het vlak die
-                // (zoals een CSS-outline) boven zijn buren ligt.
-                style={i > 0 && g.beeld ? ({ marginLeft: -6, zIndex: 1, outlineWidth: 2, outlineStyle: "solid", outlineColor: c.vlak } as object) : undefined}
-              />
-            ))}
-          </View>
-          <Text style={[tekst(13), { color: c.inkt, flexShrink: 1 }]}>{leukDoor.zin}</Text>
-        </Band>
+          {reacties.length === 0 ? (
+            <View testID="band" style={{ padding: 12, borderTopWidth: NAAD, borderTopColor: c.naad }}>
+              <Text style={[tekst(15, 400, 1.4), { color: c.label }]}>Nog geen reacties. Wees de eerste.</Text>
+            </View>
+          ) : null}
+          {reacties.map((r) => (
+            <ReactieRij
+              key={r.id}
+              r={r}
+              naad
+              emojiOpen={emojiOpen === r.id}
+              onEmoji={() => setEmojiOpen((o) => (o === r.id ? null : r.id))}
+              onKies={(e) => {
+                doe.kies?.(r.id, e);
+                setEmojiOpen(null);
+              }}
+              onLeuk={() => doe.leukReactie(r.id)}
+              onAntwoord={() => doe.antwoord(r.id)}
+            />
+          ))}
+          {meer}
+          <Naad />
+        </>
       ) : null}
-      {reacties.map((r) => (actief ? <ReactieActief key={r.id} r={r} doe={doe} /> : <ReactieRustig key={r.id} r={r} onPress={doe.wakker} profiel={doe.profiel} />))}
-      {meer}
-      {actief ? null : <Naad />}
     </Scherm>
   );
 }
 
-/** Het beeld van wie reageerde; met een gebruikersnaam een knop naar zijn profiel. */
-function ReactieLinc({ r, maat, letterMaat, profiel }: { r: Reactie; maat: number; letterMaat: number; profiel?: (g: string) => void }) {
-  const beeld = <Linc maat={maat} letterMaat={letterMaat} {...r.linc} />;
-  if (!profiel || !r.gebruiker) return beeld;
-  const g = r.gebruiker;
-  return (
-    <Pressable accessibilityRole="link" accessibilityLabel={`Profiel van ${r.naam}`} onPress={() => profiel(g)} hitSlop={4}>
-      {beeld}
-    </Pressable>
-  );
-}
-
-function Kopregel({ r, profiel }: { r: Reactie; profiel?: (g: string) => void }) {
-  const c = useCat();
-  const g = r.gebruiker;
-  return (
-    <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-      <Text style={[kaartjeTekst, { color: c.inkt }]} onPress={profiel && g ? () => profiel(g) : undefined} accessibilityRole={profiel && g ? "link" : undefined}>
-        {r.naam}
-      </Text>
-      <Text style={[kaartjeTekst, { color: c.label }]}>{r.tijd}</Text>
-    </View>
-  );
-}
-
 /**
- * Een antwoord springt in tot onder de tekst van zijn reactie en hangt er met
- * een lijn in de naadkleur aan: geen naad ertussen, zodat het bij zijn
- * reactie hoort en niet als een nieuwe leest.
+ * De balk onderaan (ontwerp "Bijdrage, licht"): glas zoals de tabbalk, het
+ * veld in een vak van het vlak en "Plaats" van 84 in de accentkleur. Wie op
+ * een reactie antwoordt, ziet erboven aan wie, met een kruis om te stoppen.
  */
-const INSPRONG = 66;
-function Draadlijn() {
+function ReactieBalk({ antwoordAan, invoer, focus, doe }: { antwoordAan: string | null; invoer: string; focus?: number; doe: BijdrageDoe }) {
   const c = useCat();
-  return <View pointerEvents="none" style={{ position: "absolute", left: 29, top: 0, bottom: 0, width: 2, backgroundColor: c.naad }} />;
-}
-
-function ReactieRustig({ r, onPress, profiel }: { r: Reactie; onPress: () => void; profiel?: (g: string) => void }) {
-  const c = useCat();
-  if (r.antwoord) {
-    return (
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${r.naam}: ${r.tekst}`} style={{ flexDirection: "row", columnGap: 12, paddingTop: 2, paddingRight: 12, paddingBottom: 12, paddingLeft: INSPRONG }}>
-        <Draadlijn />
-        <ReactieLinc r={r} maat={32} letterMaat={11} profiel={profiel} />
-        <View style={{ flex: 1, minWidth: 0, rowGap: 4 }}>
-          <Kopregel r={r} profiel={profiel} />
-          <MentionsText text={r.tekst} style={[tekst(15, 400, 1.35), { color: c.inkt }]} />
-        </View>
-      </Pressable>
-    );
-  }
+  const vol = !!invoer.trim();
   return (
-    <Band onPress={onPress} label={`${r.naam}: ${r.tekst}`} style={{ flexDirection: "row", columnGap: 12, padding: 12 }}>
-      <ReactieLinc r={r} maat={36} letterMaat={12} profiel={profiel} />
-      <View style={{ flex: 1, minWidth: 0, rowGap: 4 }}>
-        <Kopregel r={r} profiel={profiel} />
-        <MentionsText text={r.tekst} style={[tekst(15, 400, 1.35), { color: c.inkt }]} />
-      </View>
-    </Band>
-  );
-}
-
-function ReactieActief({ r, doe }: { r: Reactie; doe: BijdrageDoe }) {
-  const c = useCat();
-  const inhoud = (
-    <>
-      <ReactieLinc r={r} maat={32} letterMaat={11} profiel={doe.profiel} />
-      <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
-        <Kopregel r={r} profiel={doe.profiel} />
-        <MentionsText text={r.tekst} style={[tekst(15, 400, 1.35), { color: c.inkt }]} />
-        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 4, marginLeft: -8 }}>
-          <TelKnop label={r.vindIkLeuk ? "Vind reactie niet meer leuk" : "Vind reactie leuk"} aan={r.vindIkLeuk} onPress={() => doe.leukReactie(r.id)}>
-            <Hart maat={18} kleur={c.inkt} vol={r.vindIkLeuk} vulling={c.accent} />
-            {r.hartjes > 0 ? <Text style={[tekst(14, 600), { color: c.inkt }]}>{r.hartjes}</Text> : null}
-          </TelKnop>
-          <Onderstreept tekst="Antwoord" onPress={() => doe.antwoord(r.id)} style={{ paddingHorizontal: 8 }} label={`Antwoord aan ${r.naam}`} />
+    <View style={[{ backgroundColor: c.glas }, wazig(8)]}>
+      {antwoordAan ? (
+        <View style={{ height: 40, flexDirection: "row", alignItems: "center", paddingLeft: 12, marginTop: NAAD, backgroundColor: c.vlak }}>
+          <Text numberOfLines={1} style={[kaartjeTekst, { color: c.inkt, flex: 1 }]}>
+            Antwoord aan {antwoordAan}
+          </Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Stop met antwoorden" onPress={doe.stopAntwoord} style={{ width: 44, height: 40, alignItems: "center", justifyContent: "center" }}>
+            <Kruis kleur={c.inkt} />
+          </Pressable>
         </View>
+      ) : null}
+      <View testID="invoerbalk" style={{ height: VOET_ZWEEF, paddingTop: NAAD, flexDirection: "row", alignItems: "stretch", columnGap: NAAD }}>
+        <View style={{ flex: 1, minWidth: 0, backgroundColor: c.vlak }}>
+          <Veld
+            waarde={invoer}
+            onWaarde={doe.tekst}
+            plaatshouder={antwoordAan ? `Antwoord aan ${antwoordAan}` : "Schrijf een reactie"}
+            onStuur={doe.stuur}
+            focus={focus}
+            style={{ flex: 1, height: "100%", borderWidth: 0, backgroundColor: "transparent", paddingHorizontal: 12 }}
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !vol }}
+          onPress={vol ? doe.stuur : undefined}
+          style={{ width: 84, alignItems: "center", justifyContent: "center", backgroundColor: c.accent }}
+        >
+          <Text style={{ ...letter(600), fontSize: 11, letterSpacing: 1.1, lineHeight: 11 * 1.7, textTransform: "uppercase", color: CATALOGUS.lincInkt }}>Plaats</Text>
+        </Pressable>
       </View>
-    </>
-  );
-  const vorm = { flexDirection: "row" as const, columnGap: 10, paddingTop: 10, paddingRight: 12, paddingBottom: 4, paddingLeft: r.antwoord ? INSPRONG : 12 };
-  return r.antwoord ? (
-    <View style={vorm}>
-      <Draadlijn />
-      {inhoud}
     </View>
-  ) : (
-    <Band style={vorm}>{inhoud}</Band>
   );
 }

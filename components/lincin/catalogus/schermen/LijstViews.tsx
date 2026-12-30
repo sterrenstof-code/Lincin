@@ -3,13 +3,14 @@ import { Pressable, Text, View } from "react-native";
 
 import { openProfile } from "@/lib/lincin/desktop";
 
-import { Band, Knop, MetNaam, OnderstreeptTekst } from "../Delen";
+import { Band, Knop } from "../Delen";
 import { Kaartje, type Regel } from "../Kaartje";
 import { Kop, Meldingen, Plus, TekstKnop } from "../Kop";
 import { Scherm } from "../Scherm";
 import { kaartjeTekst, KOP_ZWEEF, NAAD, tekst, titel, useCat, VOET_ZWEEF } from "../stijl";
-import { Tabbalk, type CatTab } from "../Tabbalk";
-import { Naad, Raster, Vak } from "../Vak";
+import { Klopt, Tabbalk, type CatTab } from "../Tabbalk";
+import { Rij } from "../Rij";
+import { Naad } from "../Vak";
 import { Foto, Linc, type Beeld } from "../Voorwerp";
 
 /**
@@ -132,52 +133,60 @@ export type EventRij = {
   jijKomt: boolean;
   /** Voorbij: geen antwoord meer, alleen het woord. */
   voorbij?: boolean;
+  /** Het korte kaartje in de lijst van de telefoon (Waar, Jij); zonder: `regels`. */
+  kort?: Regel[];
   open: () => void;
   kom: () => void;
   komNiet: () => void;
 };
 
-export function EventsView({ hoofd, rijen, stand, onderaan }: { hoofd: Hoofd; rijen: EventRij[]; stand?: string | null; onderaan?: ReactNode }) {
+/**
+ * Events (ontwerp "Events, licht"): kop en tabbalk van glas, rechts in de
+ * kop alleen + voor een nieuw event. Per event een rij van 112: de dag op
+ * een wit blad van 64 × 80, de naam, een kort kaartje (Waar, Jij) en ›.
+ * Je antwoord geef je op de eventpagina.
+ */
+export function EventsView({
+  hoofd,
+  rijen,
+  stand,
+  onderaan,
+  plan,
+}: {
+  hoofd: Hoofd;
+  rijen: EventRij[];
+  stand?: string | null;
+  onderaan?: ReactNode;
+  /** + in de kop: een nieuw event. */
+  plan?: () => void;
+}) {
   const c = useCat();
   return (
-    <Scherm kop={<HoofdKop h={hoofd} />} voet={<Tabbalk actief="events" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}>
+    <Scherm
+      zwevend={{ boven: KOP_ZWEEF, onder: VOET_ZWEEF }}
+      kop={<Kop glas regels={hoofd.regels} rechts={<Plus label="Nieuw event" onPress={plan ?? hoofd.nieuw} />} />}
+      voet={<Tabbalk glas actief="events" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}
+    >
       {rijen.map((e) => (
-        <View key={e.id} testID="band" style={{ flexShrink: 0, flexDirection: "row", columnGap: NAAD, backgroundColor: c.naad, borderTopWidth: NAAD, borderTopColor: c.naad }}>
-          <Pressable
-            testID="vak"
-            accessibilityRole="button"
-            accessibilityLabel={`${e.titel}, ${e.dag} ${e.maand}`}
-            onPress={e.open}
-            style={{ width: 132, height: 196, backgroundColor: c.vlak, alignItems: "center", justifyContent: "center" }}
-          >
-            <View testID="voorwerp" style={{ width: 96, height: 120, backgroundColor: c.kaart, alignItems: "center", justifyContent: "center", rowGap: 4 }}>
-              <Text style={[titel(64, 0.8), { color: c.inkt }]}>{e.dag}</Text>
-              <Text style={[kaartjeTekst, { color: c.inkt }]}>{e.maand}</Text>
-            </View>
-          </Pressable>
-          <View testID="vak" style={{ flex: 1, minWidth: 0, backgroundColor: c.vlak, padding: 12, justifyContent: "space-between" }}>
-            <Pressable accessibilityRole="link" onPress={e.open}>
-              <Text style={[titel(26, 1), { color: c.inkt }]}>{e.titel}</Text>
-            </Pressable>
-            <Kaartje regels={e.regels} />
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <View accessibilityRole="image" accessibilityLabel={`Wie komt er: ${e.komen.map((k) => k.naam).join(", ")}`} style={{ flexDirection: "row", columnGap: 3 }}>
-                {e.komen.map((k, i) => (
-                  <Linc key={i} maat={24} letterMaat={8} {...k} />
-                ))}
-              </View>
-              {e.voorbij ? (
-                <Text style={[kaartjeTekst, { color: c.label }]}>Voorbij</Text>
-              ) : e.jijKomt ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Je komt. Tik om af te melden." onPress={e.komNiet} style={{ minHeight: 44, justifyContent: "center", marginVertical: -15 }}>
-                  <OnderstreeptTekst tekst="Je komt" />
-                </Pressable>
-              ) : (
-                <Knop tekst="Ik kom" soort="lijn" onPress={e.kom} style={{ paddingHorizontal: 16 }} />
-              )}
-            </View>
+        <Band
+          key={e.id}
+          onPress={e.open}
+          label={`${e.titel}, ${e.dag} ${e.maand}`}
+          hoogte={112}
+          style={{ flexDirection: "row", alignItems: "center", columnGap: 14, paddingHorizontal: 12 }}
+        >
+          <View testID="voorwerp" style={{ width: 64, height: 80, flexShrink: 0, backgroundColor: c.kaart, alignItems: "center", justifyContent: "center", rowGap: 4 }}>
+            <Text style={[titel(34, 0.9), { color: c.inkt }]}>{e.dag}</Text>
+            <Text style={[kaartjeTekst, { color: c.inkt }]}>{e.maand}</Text>
           </View>
-        </View>
+          <View style={{ flex: 1, minWidth: 0, rowGap: 8 }}>
+            <Text numberOfLines={1} style={[titel(22, 1.1), { color: c.inkt }]}>
+              {e.titel}
+            </Text>
+            <Kaartje regels={e.kort ?? e.regels} />
+          </View>
+          <Text style={[tekst(18), { color: c.label }]}>›</Text>
+        </Band>
       ))}
       {stand ? <StandRegel tekst={stand} /> : null}
       {onderaan}
@@ -190,23 +199,33 @@ export function EventsView({ hoofd, rijen, stand, onderaan }: { hoofd: Hoofd; ri
 // 04 · Jij
 // ---------------------------------------------------------------
 
+/** Een ingang op Jij: de tekst, de waarde rechts (zonder pijl; de › tekent de rij zelf). */
 export type Ingang = { label: string; rechts: string; open: () => void };
 
-export function JijView({ hoofd, beeld, regels, ingangen }: { hoofd: Hoofd; beeld: LincBeeld; regels: Regel[]; ingangen: Ingang[] }) {
+/**
+ * Jij (ontwerp "Jij, licht"): een hoofdpagina, dus geen pijl en geen knoppen
+ * in de kop; het kaartje zegt naam, lincs en sinds. Je foto (120 × 150) met
+ * je naam eronder, dan de ingangen als rijen.
+ */
+export function JijView({ hoofd, beeld, naam, ingangen, onBeeld }: { hoofd: Hoofd; beeld: LincBeeld; naam: string; ingangen: Ingang[]; onBeeld?: () => void }) {
   const c = useCat();
+  const foto = beeld.beeld ? <Foto b={120} h={150} beeld={beeld.beeld} /> : <Linc maat={120} letterMaat={40} {...beeld} style={{ height: 150 }} testID="voorwerp" />;
   return (
-    <Scherm kop={<HoofdKop h={hoofd} />} voet={<Tabbalk actief="you" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}>
-      <Band style={{ height: 300, padding: 12, justifyContent: "space-between" }}>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          {beeld.beeld ? <Foto b={150} h={190} beeld={beeld.beeld} /> : <Linc maat={150} letterMaat={48} {...beeld} style={{ height: 190 }} testID="voorwerp" />}
-        </View>
-        <Kaartje regels={regels} />
+    <Scherm kop={<Kop regels={hoofd.regels} />} voet={<Tabbalk actief="you" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}>
+      <Band style={{ paddingTop: 24, paddingHorizontal: 12, paddingBottom: 20, alignItems: "center", rowGap: 14 }}>
+        {onBeeld ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Profiel en foto bewerken" onPress={onBeeld}>
+            {foto}
+          </Pressable>
+        ) : (
+          foto
+        )}
+        <Text accessibilityRole="header" style={[titel(40, 0.95), { color: c.inkt, alignSelf: "flex-start" }]}>
+          {naam}
+        </Text>
       </Band>
       {ingangen.map((g) => (
-        <Band key={g.label} onPress={g.open} label={g.label} hoogte={60} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12 }}>
-          <Text style={[tekst(15, 500), { color: c.inkt }]}>{g.label}</Text>
-          <Text style={[kaartjeTekst, { color: c.label }]}>{g.rechts}</Text>
-        </Band>
+        <Rij key={g.label} label={g.label} waarde={g.rechts} onPress={g.open} />
       ))}
       <Naad />
     </Scherm>
@@ -231,6 +250,12 @@ export type MeldingRij = {
   keuze?: { ja: string; nee: string; doeJa: () => void; doeNee: () => void };
 };
 
+/**
+ * Meldingen (ontwerp "Meldingen, licht": Feed › Meldingen). Een kop van
+ * glas met ← terug naar de feed; per melding een rij van 72: het beeld van
+ * 48, de zin (vet zolang hij nieuw is) en de tijd eronder, een kloppend
+ * puntje als hij nieuw is, en ›. Een linc-verzoek heeft zijn keuze eronder.
+ */
 export function MeldingenView({
   regels,
   terug,
@@ -245,32 +270,61 @@ export function MeldingenView({
   leeg?: string;
 }) {
   const c = useCat();
+  const nieuw = rijen.some((m) => m.nieuw);
   return (
-    <Scherm kop={<Kop links="terug" onLinks={terug} regels={regels} rechts={<TekstKnop tekst="Alles gelezen" onPress={allesGelezen} />} />}>
+    <Scherm
+      zwevend={{ boven: KOP_ZWEEF, onder: 0 }}
+      kop={
+        <Kop
+          glas
+          links="terug"
+          onLinks={terug}
+          regels={regels}
+          // "Alles gelezen" staat niet in het ontwerp; alleen zolang er iets nieuw is, als vak in de kop.
+          rechts={
+            nieuw ? (
+              <View style={{ backgroundColor: c.vlak, justifyContent: "center" }}>
+                <TekstKnop tekst="Alles gelezen" onPress={allesGelezen} />
+              </View>
+            ) : null
+          }
+        />
+      }
+    >
       {rijen.map((m) => (
         <View key={m.id}>
           <Band
             onPress={m.open}
             label={`${m.naam}${m.rest}, ${m.tijd}${m.nieuw ? ", nieuw" : ""}`}
-            style={{ flexDirection: "row", columnGap: 12, paddingTop: 14, paddingHorizontal: 12, paddingBottom: m.keuze ? 12 : 14 }}
+            hoogte={72}
+            style={{ flexDirection: "row", alignItems: "center", columnGap: 12, paddingHorizontal: 12 }}
           >
             {m.gebruiker ? (
-              <Pressable accessibilityRole="link" accessibilityLabel={`Profiel van ${m.naam}`} onPress={(e) => {
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`Profiel van ${m.naam}`}
+                onPress={(e) => {
                   e.stopPropagation();
                   openProfile(m.gebruiker!);
-                }} hitSlop={4}>
-                <Linc maat={44} letterMaat={14} {...m.linc} />
+                }}
+                hitSlop={4}
+              >
+                <Linc maat={48} letterMaat={16} {...m.linc} />
               </Pressable>
             ) : (
-              <Linc maat={44} letterMaat={14} {...m.linc} />
+              <Linc maat={48} letterMaat={16} {...m.linc} />
             )}
-            <View style={{ flex: 1, minWidth: 0, rowGap: 8 }}>
-              <MetNaam naam={m.naam} rest={m.rest} gebruiker={m.gebruiker} />
+            <View style={{ flex: 1, minWidth: 0, rowGap: 3 }}>
+              <Text numberOfLines={1} style={[tekst(16, m.nieuw ? 600 : 500), { color: c.inkt }]}>
+                {m.naam}
+                {m.rest}
+              </Text>
+              <Text numberOfLines={1} style={[tekst(13), { color: c.tekstTweede }]}>
+                {m.tijd}
+              </Text>
             </View>
-            <View style={{ alignItems: "flex-end", rowGap: 8 }}>
-              <Text style={[kaartjeTekst, { color: c.label }]}>{m.tijd}</Text>
-              {m.nieuw ? <View accessibilityLabel="nieuw" style={{ width: 8, height: 8, backgroundColor: c.accent }} /> : null}
-            </View>
+            {m.nieuw ? <Klopt maat={7} style={{ flexShrink: 0 }} /> : null}
+            <Text style={[tekst(18), { color: c.label }]}>›</Text>
           </Band>
           {m.keuze ? (
             <View testID="band" style={{ flexDirection: "row", columnGap: NAAD, backgroundColor: c.naad, borderTopWidth: NAAD, borderTopColor: c.naad }}>
@@ -294,36 +348,75 @@ export function MeldingenView({
 // 12 · Mijn lincs
 // ---------------------------------------------------------------
 
-export type LincVak = { id: string; naam: string; nieuw: string; linc: LincBeeld; open: () => void };
+export type LincVak = {
+  id: string;
+  naam: string;
+  nieuw: string;
+  linc: LincBeeld;
+  open: () => void;
+  /** De gebruikersnaam en het jaar waarin jullie lincs werden (de rijen van "Mijn lincs, licht"). */
+  gebruiker?: string | null;
+  sinds?: string;
+};
 
-export function LincsView({ regels, terug, toevoegen, lincs }: { regels: Regel[]; terug: () => void; toevoegen: () => void; lincs: LincVak[] }) {
+/**
+ * Mijn lincs (ontwerp "Mijn lincs, licht"): een subpagina van Jij, met ← en
+ * + in de kop. Elke linc een rij van 72: zijn vierkant van 48, naam en
+ * gebruikersnaam, rechts sinds wanneer (of hoeveel nieuwe bijdragen) en ›.
+ * Verzoeken die op jou wachten staan er als rij boven.
+ */
+export function LincsView({
+  regels,
+  terug,
+  toevoegen,
+  lincs,
+  verzoeken,
+}: {
+  regels: Regel[];
+  terug: () => void;
+  toevoegen: () => void;
+  lincs: LincVak[];
+  /** Hoeveel verzoeken op jou wachten; ze staan bij het toevoegen. */
+  verzoeken?: number;
+}) {
   const c = useCat();
   return (
-    <Scherm kop={<Kop links="terug" onLinks={terug} regels={regels} rechts={<Plus klein label="Linc toevoegen" onPress={toevoegen} />} />}>
-      <Raster>
-        {lincs
-          .map((l) => (
-            <Vak
-              key={l.id}
-              hoogte={190}
-              label={l.naam}
-              onPress={l.open}
-              regels={[
-                { label: "Naam", waarde: l.naam },
-                { label: "Nieuw", waarde: l.nieuw },
-              ]}
-            >
-              <Linc maat={88} letterMaat={29} testID="voorwerp" {...l.linc} />
-            </Vak>
-          ))
-          .concat(
-            <Vak key="+" hoogte={190} label="Linc toevoegen" onPress={toevoegen} regels={[{ label: "Nieuw", waarde: "Linc toevoegen" }]}>
-              <View testID="voorwerp" style={{ width: 88, height: 88, borderWidth: 1, borderStyle: "dashed", borderColor: c.inkt, alignItems: "center", justifyContent: "center" }}>
-                <Text style={[tekst(30, 200), { color: c.inkt }]}>+</Text>
-              </View>
-            </Vak>,
-          )}
-      </Raster>
+    <Scherm kop={<Kop links="terug" onLinks={terug} regels={regels} rechts={<Plus label="Linc toevoegen" onPress={toevoegen} />} />}>
+      {verzoeken ? <Rij label="Verzoeken" waarde={`${verzoeken} ${verzoeken === 1 ? "wacht" : "wachten"} op jou`} onPress={toevoegen} /> : null}
+      {lincs.map((l) => {
+        const nieuw = l.nieuw && l.nieuw !== "—";
+        return (
+          <Band
+            key={l.id}
+            hoogte={72}
+            onPress={l.open}
+            label={`${l.naam}${nieuw ? `, ${l.nieuw} nieuw` : ""}`}
+            style={{ flexDirection: "row", alignItems: "center", columnGap: 12, paddingHorizontal: 12 }}
+          >
+            <Linc maat={48} letterMaat={16} {...l.linc} />
+            <View style={{ flex: 1, minWidth: 0, rowGap: 3 }}>
+              <Text numberOfLines={1} style={[tekst(16, 500), { color: c.inkt }]}>
+                {l.naam}
+              </Text>
+              {l.gebruiker ? (
+                <Text numberOfLines={1} style={[tekst(13), { color: c.tekstTweede }]}>
+                  {l.gebruiker}
+                </Text>
+              ) : null}
+            </View>
+            {/* Nieuwe bijdragen gaan voor; anders sinds wanneer, zoals in het ontwerp. */}
+            {nieuw ? (
+              <Text style={[kaartjeTekst, { color: c.inkt }]}>{l.nieuw} nieuw</Text>
+            ) : l.sinds ? (
+              <Text style={[kaartjeTekst, { color: c.label }]}>sinds {l.sinds}</Text>
+            ) : null}
+            <Text style={[tekst(18), { color: c.label }]}>›</Text>
+          </Band>
+        );
+      })}
+      {lincs.length === 0 ? <Rij label="Linc toevoegen" waarde="Nog geen lincs" onPress={toevoegen} /> : null}
+      <Naad />
     </Scherm>
   );
 }
+

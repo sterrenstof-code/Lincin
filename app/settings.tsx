@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 
 import { LincinScreen, vfade } from "@/components/lincin/Chrome";
@@ -23,6 +24,7 @@ import { usePageTitle } from "@/lib/page-title";
 import { listMySharedLists } from "@/lib/api/shared-lists";
 import Constants from "expo-constants";
 import { InstellingenView, type Instelling } from "@/components/lincin/catalogus/schermen/OverigeViews";
+import { UitlogBlad } from "@/components/lincin/catalogus/schermen/JijViews";
 import { InstellingenDesktopEcht } from "@/components/lincin/catalogus/desktop/echt";
 import { useCatalogusDesktop } from "@/components/lincin/catalogus/desktop/weergave";
 import { safeBack } from "@/lib/nav";
@@ -80,6 +82,8 @@ function SettingsMobile() {
   // ingesteld is (lib/app-lock.ts; op web nooit).
   const lock = useAppLock();
   const lockLabel = lock.biometry ? `${t.lockWith} ${lock.biometry.label}` : "";
+  // Catalogus op de telefoon: Uitloggen? als blad van glas in plaats van een vraagvenster.
+  const [uitlog, setUitlog] = useState(false);
   const flipLock = () => void setAppLock(!lock.enabled).then((ok) => ok && tick());
   const lincsSub = `${lincs} ${t.friends}${pendingIn ? ` · ${pendingIn} ${t.waitsForYou}` : ""}`;
   const lists = useQuery({
@@ -277,15 +281,57 @@ function SettingsMobile() {
         />
       );
     }
+    // De telefoon (ontwerp "Instellingen, licht"): de rijen en groepen van het ontwerp, met wat de app
+    // nog meer kan (meldingen, slot, lijsten) in dezelfde vorm ertussen. Uitloggen opent een blad.
+    const mobiel: Instelling[] = [
+      { soort: "groep", titel: "Weergave" },
+      { soort: "keuze", label: "Thema", opties: THEMES.map((th) => ({ label: THEMA[th], aan: lincin.theme === th, kies: () => lincin.choose(th) })) },
+      {
+        soort: "keuze",
+        label: "Stand",
+        opties: [
+          { label: t.light, aan: theme === "light", kies: () => setPreference("light") },
+          { label: t.dark, aan: theme === "dark", kies: () => setPreference("dark") },
+          { label: "Toestel", aan: theme === "system", kies: () => setPreference("system") },
+        ],
+      },
+      { soort: "keuze", label: "Taal", opties: TALEN.map((l) => ({ label: l.toUpperCase(), aan: lang === l, kies: () => setLang(l) })) },
+      { soort: "schakelaar", label: t.openDef, waarde: t.openDefSub, aan: prefs.openDefault, zet: toggle("openDefault") },
+      { soort: "groep", titel: t.notifTitle },
+      { soort: "schakelaar", label: t.newPosts, waarde: t.newPostsSub, aan: prefs.pushNew, zet: toggle("pushNew") },
+      ...pushRows.map((r) => ({ soort: "schakelaar" as const, label: r.label, waarde: r.sub, aan: pushOn(prefs, r.kind), zet: flipPush(r.kind) })),
+      { soort: "schakelaar", label: t.quiet, waarde: t.quietSub, aan: prefs.quiet, zet: toggle("quiet") },
+      { soort: "groep", titel: "Privé" },
+      { soort: "regel", label: "Versleuteling", waarde: "Alleen jij en je lincs", pijl: false },
+      { soort: "regel", label: "Herstelcode", waarde: "", open: () => router.push("/recovery-code") },
+      { soort: "regel", label: "Toestel koppelen", waarde: "", open: () => router.push("/device-link") },
+      ...(Platform.OS === "web" ? [{ soort: "regel" as const, label: "Passkey", waarde: "", open: () => router.push("/passkey") }] : []),
+      ...(lock.biometry?.available ? [{ soort: "schakelaar" as const, label: lockLabel, waarde: t.lockSub, aan: !!lock.enabled, zet: flipLock }] : []),
+      { soort: "groep", titel: t.whoTitle },
+      { soort: "regel", label: t.myLincs, waarde: lincsSub, open: () => router.push("/friends") },
+      { soort: "regel", label: t.myLists, waarde: listsSub, open: () => router.push("/lists") },
+      { soort: "groep", titel: "Account" },
+      { soort: "regel", label: "Profiel bewerken", waarde: "", open: () => router.push("/profile-edit") },
+      { soort: "regel", label: "Uitloggen", waarde: "", open: () => setUitlog(true), gevaar: true },
+    ];
     return (
       <InstellingenView
         kop={[
-          { label: "Lincin", waarde: t.settings },
+          { label: "Jij", waarde: t.settings },
           { label: "Versie", waarde: Constants.expoConfig?.version ?? "—" },
-          { label: "Account", waarde: session?.user.email ?? "—" },
         ]}
         terug={() => safeBack(router, "/profile")}
-        regels={regels}
+        regels={mobiel}
+        laag={
+          <UitlogBlad
+            open={uitlog}
+            sluit={() => setUitlog(false)}
+            uitloggen={() => {
+              setUitlog(false);
+              void signOut();
+            }}
+          />
+        }
       />
     );
   }

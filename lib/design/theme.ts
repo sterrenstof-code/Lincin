@@ -655,7 +655,7 @@ export const CATALOGUS = {
     /** Kop en tabbalk zweven: hun naden laten de inhoud erachter wazig zien. */
     glas: "rgba(255,255,255,.5)",
     /** Een blad over het scherm (de reacties). */
-    bladGlas: "rgba(255,255,255,.7)",
+    bladGlas: "rgba(255,255,255,.58)",
     bladDim: "rgba(20,18,16,.3)",
     /** Een lijn binnen het blad, en de draad onder antwoorden. */
     haarlijn: "rgba(20,18,16,.1)",
@@ -681,7 +681,7 @@ export const CATALOGUS = {
     schaduw: "rgba(0,0,0,.6)",
     kaartLand: "#2E2C29",
     glas: "rgba(12,11,10,.5)",
-    bladGlas: "rgba(43,41,38,.7)",
+    bladGlas: "rgba(43,41,38,.58)",
     bladDim: "rgba(0,0,0,.4)",
     haarlijn: "rgba(255,255,255,.12)",
     draad: "rgba(255,255,255,.25)",

@@ -185,7 +185,7 @@ export function Status({ tekst: t }: { tekst: string }) {
 /** Niet verzonden: het woord in de gevarenkleur en een ronde knop van 44 om het opnieuw te proberen. */
 export function NietVerzonden({ onOpnieuw }: { onOpnieuw?: () => void }) {
   const c = useCat();
-  const woord = { ...letter(600), fontSize: 11, letterSpacing: 0.88, textTransform: "uppercase" as const, lineHeight: 11 * 1.7, color: c.gevaar };
+  const woord = { ...letter(500), fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase" as const, lineHeight: 11 * 1.7, color: c.gevaar };
   return (
     <View style={{ alignItems: "flex-end" }}>
       <Text accessibilityRole="alert" style={[woord, { marginTop: 4 }]}>

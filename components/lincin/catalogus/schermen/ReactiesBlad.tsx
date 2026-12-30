@@ -127,7 +127,7 @@ export function ReactiesBladView({
       >
         <View
           accessibilityLabel="Reacties"
-          style={[{ flex: 1, backgroundColor: c.bladGlas, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,.3)" }, wazig(24, 1.7)]}
+          style={[{ flex: 1, backgroundColor: c.bladGlas, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,.3)" }, wazig(32, 2.2)]}
         >
           <Pressable accessibilityRole="button" accessibilityLabel="Sluit de reacties" onPress={doe.sluit} style={{ alignItems: "center" }}>
             <View style={{ width: 36, height: 4, marginTop: 8, backgroundColor: c.label }} />
@@ -191,7 +191,7 @@ export function ReactiesBladView({
                 onPress={() => doe.voegToe(e)}
                 style={{ flex: 1, height: 48, alignItems: "center", justifyContent: "center", backgroundColor: c.emojiVak }}
               >
-                <Text style={{ fontSize: 22 }}>{e}</Text>
+                <Text style={{ fontSize: 24 }}>{e}</Text>
               </Pressable>
             ))}
           </View>
@@ -220,14 +220,19 @@ export function ReactiesBladView({
   );
 }
 
-/** Eén reactie: beeld, naam en tijd, tekst, de regel eronder en rechts het hartje. */
-function ReactieRij({
+/**
+ * Eén reactie: beeld, naam en tijd, tekst, de regel eronder en rechts het
+ * hartje. Ook op de bijdragepagina; daar staat een naad boven elke reactie
+ * (`naad`), zoals de rijen van een lijst.
+ */
+export function ReactieRij({
   r,
   emojiOpen,
   onEmoji,
   onKies,
   onLeuk,
   onAntwoord,
+  naad = false,
 }: {
   r: Reactie;
   emojiOpen: boolean;
@@ -235,6 +240,7 @@ function ReactieRij({
   onKies: (e: string) => void;
   onLeuk: () => void;
   onAntwoord: () => void;
+  naad?: boolean;
 }) {
   const c = useCat();
   const naarProfiel = r.gebruiker ? () => openProfile(r.gebruiker!) : undefined;
@@ -243,6 +249,7 @@ function ReactieRij({
     <View
       style={[
         { flexDirection: "row", alignItems: "flex-start", columnGap: 10, paddingTop: 10, paddingLeft: r.antwoord ? 56 : 12 },
+        naad && !r.antwoord ? { borderTopWidth: 2, borderTopColor: c.naad } : null,
       ]}
     >
       {/* De draad: een lijn van 2 op x 27, onder elk antwoord door. */}
@@ -280,7 +287,7 @@ function ReactieRij({
                 onPress={() => onKies(e)}
                 style={{ flex: 1, height: 48, alignItems: "center", justifyContent: "center", backgroundColor: c.emojiVak }}
               >
-                <Text style={{ fontSize: 22 }}>{e}</Text>
+                <Text style={{ fontSize: 24 }}>{e}</Text>
               </Pressable>
             ))}
           </View>

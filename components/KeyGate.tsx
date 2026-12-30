@@ -59,6 +59,32 @@ function pendingCode(userId: string, renew: boolean): string {
 }
 
 /**
+ * De code en het bewaren, zonder de pagina: Herstelcode in catalogus
+ * (components/lincin/catalogus/schermen/JijViews.tsx) tekent het zelf.
+ * `bewaar` geeft `true` als de kopie op de server staat.
+ */
+export function useHerstelcode(userId: string, renew: boolean) {
+  const code = useMemo(() => pendingCode(userId, renew), [userId, renew]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function bewaar(): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      await saveRecoveryBackup(userId, code);
+      pendingCodes.delete(codeKey(userId, renew));
+      return true;
+    } catch (e) {
+      setError((e as Error)?.message ?? "Bewaren is niet gelukt. Probeer het opnieuw.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { code, busy, error, bewaar };
+}
+
+/**
  * De herstelcode tonen en de versleutelde kopie bewaren. Ook vanuit de
  * instellingen (`renew`): een nieuwe code maakt de oude ongeldig.
  */

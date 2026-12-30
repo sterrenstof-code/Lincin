@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { Kaartje, type Regel } from "./Kaartje";
 import { Bel as BelLijn, Camera } from "./Pictogram";
+import { Klopt } from "./Tabbalk";
 import { kaartjeTekst, KOP_ZWEEF, letter, NAAD, useCat, wazig } from "./stijl";
 
 /** Een kop van glas (de feed, een gesprek): elke knop is een eigen vak, de naden laten de inhoud wazig door. */
@@ -22,7 +23,7 @@ export function Kop({
   rechts,
   onMidden,
   middenLabel,
-  glas = false,
+  glas = true,
 }: {
   regels: Regel[];
   /** `terug` (←) of `sluiten` (✕); zonder: een hoofdpagina met 12 px marge. */
@@ -34,7 +35,7 @@ export function Kop({
   /** Beeld en kaartje samen als één raakvlak (een open gesprek: naar de groep of het profiel). */
   onMidden?: () => void;
   middenLabel?: string;
-  /** Zwevend glas boven de inhoud (zie `Scherm` met `zwevend`). */
+  /** Zwevend glas boven de inhoud (standaard sinds "app vanuit de code"); `false`: de effen kop van 3e. */
   glas?: boolean;
 }) {
   const c = useCat();
@@ -124,7 +125,13 @@ export function Meldingen({ nieuw, onPress }: { nieuw: number; onPress?: () => v
   return (
     <KopKnop label={nieuw > 0 ? `Meldingen, ${nieuw} nieuw` : "Meldingen"} onPress={onPress}>
       {glas ? <BelLijn kleur={c.inkt} /> : <Text style={{ ...letter(400), fontSize: 20, color: c.inkt }}>{"✳︎"}</Text>}
-      {nieuw > 0 ? <View style={{ position: "absolute", top: glas ? 15 : 11, right: 9, width: 7, height: 7, backgroundColor: c.accent }} /> : null}
+      {nieuw > 0 ? (
+        glas ? (
+          <Klopt maat={7} style={{ position: "absolute", top: 15, right: 9 }} />
+        ) : (
+          <View style={{ position: "absolute", top: 11, right: 9, width: 7, height: 7, backgroundColor: c.accent }} />
+        )
+      ) : null}
     </KopKnop>
   );
 }

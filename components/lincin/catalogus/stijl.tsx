@@ -102,11 +102,11 @@ export function tekst(maat: number, gewicht: 200 | 300 | 400 | 500 | 600 | 700 =
   return { ...letter(gewicht), fontSize: maat, ...(regel ? { lineHeight: maat * regel } : null) };
 }
 
-/** De tabbalk: 11 px, 500, kapitalen, .08em. */
+/** De tabbalk: 11 px, 500, kapitalen, .1em. */
 export const tabTekst: TextStyle = {
   ...letter(500),
   fontSize: 11,
-  letterSpacing: 0.88,
+  letterSpacing: 1.1,
   textTransform: "uppercase",
 };
 

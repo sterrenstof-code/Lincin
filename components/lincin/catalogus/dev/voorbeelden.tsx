@@ -6,7 +6,8 @@ import { Invoer, Knop } from "../Delen";
 import { Plus } from "../Kop";
 import { Foto, KleurVlak, LinkBlad, MuziekBlad, Plaatshouder, PlekKaart, PollBlad, SpraakBlad, TekstBlad } from "../Voorwerp";
 import { View } from "react-native";
-import { GesprekView, InstellingenView, NieuwFotoView, NieuwSoortView, ProfielView, SoortenView, type Soort } from "../schermen/OverigeViews";
+import { type Instelling, GesprekView, InstellingenView, NieuwFotoView, NieuwKeuze, NieuwSoortView, NieuwVeld, NieuwVoorwerp, ProfielView, SoortenView, WeggooienBlad } from "../schermen/OverigeViews";
+import { NIEUW_SOORTEN } from "../schermen/NieuwCatalogus";
 import { HomeView, type HomeHandelingen, type HomeStuk } from "../schermen/HomeView";
 import { BijdrageView, type BijdrageDoe, type Reactie } from "../schermen/BijdrageView";
 import { EventsView, GesprekkenView, JijView, LincsView, MeldingenView, type Hoofd } from "../schermen/LijstViews";
@@ -14,6 +15,7 @@ import { GroepView } from "../schermen/GroepView";
 import { FeedLijst, type FeedRij } from "../schermen/FeedLijst";
 import { ReactiesBladView } from "../schermen/ReactiesBlad";
 import { EventView } from "../schermen/EventView";
+import { HerstelcodeView, ProfielBewerkenView, UitlogBlad } from "../schermen/JijViews";
 import { Blad, BladRegel, BladTekst } from "../Blad";
 
 /**
@@ -125,23 +127,17 @@ const BIJDRAGE_DOE: BijdrageDoe = {
   leuk: niets,
   reacties: niets,
   bericht: niets,
-  wakker: niets,
   leukReactie: niets,
   antwoord: niets,
   stopAntwoord: niets,
   tekst: niets,
   stuur: niets,
 };
+// Ontwerp "Bijdrage, licht": Feed › Bijdrage, Wie, Datum.
 const BIJDRAGE_KOP = [
-  { label: "Bijdrage", waarde: "18 okt" },
+  { label: "Feed", waarde: "Bijdrage" },
   { label: "Wie", waarde: "Mie" },
-  { label: "Soort", waarde: "foto" },
-];
-const BIJDRAGE_REGELS = [
-  { label: "Wie", waarde: "Mie" },
-  { label: "Soort", waarde: "foto" },
   { label: "Datum", waarde: "18 okt" },
-  { label: "Reacties", waarde: "2" },
 ];
 const reactie = (id: string, naam: string, tekst: string, linc: Reactie["linc"], hartjes = 0, vindIkLeuk = false, antwoord = false): Reactie => ({
   id,
@@ -154,45 +150,23 @@ const reactie = (id: string, naam: string, tekst: string, linc: Reactie["linc"],
   vindIkLeuk,
 });
 
+/** De bijdragepagina: zoals in de feed, met de reacties eronder (n-bijdrage), een draad (15) of het menu (16). */
 function bijdrage(vorm: "rust" | "leuk" | "draad" | "menu") {
-  const actief = vorm !== "rust";
   const vraag = { kleur: null, initiaal: "?" };
   const reacties =
-    vorm === "rust"
-      ? [reactie("1", "[naam]", "Sante he vanuit Spanje!", vraag), reactie("2", "Toysman de creator", "Sante!", { kleur: K.blauw, initiaal: "T" })]
-      : vorm === "leuk"
-        ? [reactie("1", "[naam]", "Sante he vanuit Spanje!", vraag, 1)]
-        : vorm === "draad"
-          ? [
-              reactie("1", "[naam]", "Sante he vanuit Spanje!", vraag, 2, true),
-              reactie("2", "Toysman de creator", "Sante!", { kleur: K.blauw, initiaal: "T" }, 1, false, true),
-              reactie("3", "Mie", "[antwoord van Mie]", { kleur: K.fris, initiaal: "M" }, 0, false, true),
-              reactie("4", "johanna.coysman", "[reactie]", { kleur: K.zuur, initiaal: "J" }),
-            ]
-          : [];
+    vorm === "draad"
+      ? [
+          reactie("1", "[naam]", "Sante he vanuit Spanje!", vraag, 2, true),
+          reactie("2", "Toysman de creator", "Sante!", { kleur: K.blauw, initiaal: "T" }, 1, false, true),
+          reactie("3", "Mie", "[antwoord van Mie]", { kleur: K.fris, initiaal: "M" }, 0, false, true),
+          reactie("4", "johanna.coysman", "[reactie]", { kleur: K.zuur, initiaal: "J" }),
+        ]
+      : [reactie("1", "[naam]", "Sante he vanuit Spanje!", vraag), reactie("2", "johanna.coysman", "[reactie]", { kleur: K.zuur, initiaal: "J" })];
   return (
     <BijdrageView
       kop={BIJDRAGE_KOP}
-      voorwerp={<Foto b={actief ? 270 : 290} h={actief ? 340 : 370} beeld={BEELD.drank} />}
-      titelTekst="18 okt"
-      regels={BIJDRAGE_REGELS}
-      actief={actief}
-      hartjes={vorm === "leuk" ? 3 : "[n]"}
-      vindIkLeuk={vorm === "leuk"}
-      aantalReacties={2}
-      berichtAan="Mie"
-      leukDoor={
-        vorm === "leuk"
-          ? {
-              gezichten: [
-                { kleur: K.zuur, initiaal: "J" },
-                { beeld: BEELD.kat, initiaal: "N" },
-                { kleur: null, initiaal: "jij" },
-              ],
-              zin: "Leuk gevonden door johanna.coysman, Noor en jou",
-            }
-          : null
-      }
+      rij={{ ...FEED_RIJEN[0], vindIkLeuk: vorm === "leuk", voorwerp: <Foto b={330} h={396} beeld={BEELD.drank} /> }}
+      totaal={reacties.length}
       reacties={reacties}
       antwoordAan={vorm === "draad" ? "[naam]" : null}
       invoer=""
@@ -203,9 +177,8 @@ function bijdrage(vorm: "rust" | "leuk" | "draad" | "menu") {
               regels: [
                 { label: "Stuur Mie een bericht hierover", doe: niets },
                 { label: "Reageer", doe: niets },
-                { label: "Verberg deze bijdrage", doe: niets },
-                { label: "Demp Mie een week", doe: niets },
                 { label: "Meld deze bijdrage", gevaar: true, doe: niets },
+                { label: "Blokkeer Mie", gevaar: true, doe: niets },
               ],
             }
           : null
@@ -215,10 +188,51 @@ function bijdrage(vorm: "rust" | "leuk" | "draad" | "menu") {
   );
 }
 
+/** Nieuwe bijdrage, stap 1 (ontwerp "Nieuwe bijdrage, licht"): foto gekozen. */
+function nieuwSoort() {
+  return (
+    <NieuwSoortView
+      kop={[
+        { label: "Nieuwe bijdrage", waarde: "Stap 1 van 2" },
+        { label: "Kies", waarde: "een soort" },
+      ]}
+      sluit={niets}
+      soorten={NIEUW_SOORTEN}
+      gekozen="foto"
+      kies={niets}
+      verder={niets}
+    />
+  );
+}
+
+/** Nieuwe bijdrage, stap 2: in rust, bezig met plaatsen, of met het blad Weggooien? open. */
+function nieuwFoto(vorm: "rust" | "bezig" | "weg") {
+  return (
+    <NieuwFotoView
+      kop={[
+        { label: "Nieuwe bijdrage", waarde: "Stap 2 van 2" },
+        { label: "Soort", waarde: "foto" },
+      ]}
+      sluit={niets}
+      vorige={niets}
+      plaats={niets}
+      kanPlaatsen={vorm !== "bezig"}
+      staat={vorm === "bezig" ? "bezig" : "rust"}
+      staatTekst={vorm === "bezig" ? "Bezig met plaatsen…" : "Nog niet geplaatst"}
+      laag={<WeggooienBlad open={vorm === "weg"} sluit={niets} weggooien={niets} uitleg="Je foto en bijschrift worden niet bewaard." />}
+    >
+      <NieuwVoorwerp>
+        <Foto b={250} h={300} beeld={BEELD.kamer} />
+      </NieuwVoorwerp>
+      <NieuwVeld label="Bijschrift" waarde="[bijschrift]" zet={niets} plaatshouder="Schrijf er iets bij" />
+      <NieuwKeuze label="Wie ziet dit" waarde="Alle lincs" open={niets} />
+    </NieuwFotoView>
+  );
+}
+
 export type Voorbeeld = { hoogte?: number; render: (stand: "light" | "dark") => ReactNode };
 
 const GOLF = [8, 16, 26, 14, 30, 20, 10, 24, 34, 18, 12, 28, 16, 8, 22, 12, 26, 14];
-const SOORTEN: Soort[] = ["foto", "tekst", "poll", "muziek", "kleur", "link", "plek", "spraak"];
 
 export const VOORBEELDEN: Record<string, Voorbeeld> = {
   "06-profiel": {
@@ -300,48 +314,13 @@ export const VOORBEELDEN: Record<string, Voorbeeld> = {
       />
     ),
   },
-  "09-nieuwe-bijdrage-soort": {
-    hoogte: 844,
-    render: () => (
-      <NieuwSoortView
-        kop={[
-          { label: "Nieuw", waarde: "Bijdrage" },
-          { label: "Stap", waarde: "1 van 2" },
-          { label: "Kies", waarde: "een soort" },
-        ]}
-        sluit={niets}
-        soorten={SOORTEN}
-        gekozen="foto"
-        kies={niets}
-        verder={niets}
-        verderTekst="Verder met foto →"
-        beeld={BEELD.kamer}
-      />
-    ),
-  },
-  "10-nieuwe-bijdrage-foto": {
-    hoogte: 844,
-    render: () => (
-      <NieuwFotoView
-        kop={[
-          { label: "Nieuw", waarde: "foto" },
-          { label: "Stap", waarde: "2 van 2" },
-          { label: "Zichtbaar", waarde: "alle lincs" },
-        ]}
-        terug={niets}
-        deel={niets}
-        kanDelen
-        voorwerp={<Foto b={240} h={300} beeld={BEELD.kamer} />}
-        beeldKnop={{ tekst: "Kies een ander beeld", doe: niets }}
-        regels={[
-          { soort: "invoer", label: "Titel", waarde: "Herfst :)", plaatshouder: "Titel", zet: niets },
-          { soort: "invoer", label: "Bijschrift", waarde: "", plaatshouder: "Schrijf er iets bij", zet: niets },
-          { soort: "keuze", label: "Voor wie", waarde: "Alle lincs", open: niets },
-          { soort: "schakelaar", label: "Reacties", waarde: "Toegestaan", aan: true, zet: niets },
-        ]}
-      />
-    ),
-  },
+  "n-nieuw-soort": { hoogte: 844, render: () => nieuwSoort() },
+  "n-nieuw-foto": { hoogte: 844, render: () => nieuwFoto("rust") },
+  "n-plaats-bezig": { hoogte: 844, render: () => nieuwFoto("bezig") },
+  "n-weggooien": { hoogte: 844, render: () => nieuwFoto("weg") },
+  // De oude namen (ontwerp 3e) tonen nu het nieuwe ontwerp.
+  "09-nieuwe-bijdrage-soort": { hoogte: 844, render: () => nieuwSoort() },
+  "10-nieuwe-bijdrage-foto": { hoogte: 844, render: () => nieuwFoto("rust") },
   "11-instellingen": {
     hoogte: 844,
     render: (stand) => (
@@ -511,22 +490,17 @@ export const VOORBEELDEN: Record<string, Voorbeeld> = {
     render: (stand) => (
       <JijView
         hoofd={HOOFD([
-          { label: "Lincin", waarde: "Jij" },
-          { label: "Thema", waarde: "Catalogus" },
-          { label: "Stand", waarde: stand === "dark" ? "Donker" : "Licht" },
-        ])}
-        beeld={{ beeld: BEELD.sterren, initiaal: "J" }}
-        regels={[
           { label: "Naam", waarde: "[jouw naam]" },
           { label: "Lincs", waarde: "[n]" },
-          { label: "Bijdragen", waarde: "[n]" },
           { label: "Sinds", waarde: "[jaar]" },
-        ]}
+        ])}
+        beeld={{ beeld: BEELD.sterren, initiaal: "J" }}
+        naam="[jouw naam]"
         ingangen={[
-          { label: "Mijn bijdragen", rechts: "[n] →", open: niets },
-          { label: "Mijn lincs", rechts: "[n] →", open: niets },
-          { label: "Thema en stand", rechts: "Catalogus →", open: niets },
-          { label: "Instellingen", rechts: "Privé, meldingen →", open: niets },
+          { label: "Mijn bijdragen", rechts: "[n]", open: niets },
+          { label: "Mijn lincs", rechts: "[n]", open: niets },
+          { label: "Thema en stand", rechts: `Catalogus · ${stand === "dark" ? "donker" : "licht"}`, open: niets },
+          { label: "Instellingen", rechts: "", open: niets },
         ]}
       />
     ),
@@ -591,6 +565,92 @@ export const VOORBEELDEN: Record<string, Voorbeeld> = {
       />
     ),
   },
+  // Ontwerp "app vanuit de code": Jij en wat eronder hangt.
+  "n-jij": {
+    hoogte: 844,
+    render: (stand) => (
+      <JijView
+        hoofd={HOOFD([
+          { label: "Naam", waarde: "[jouw naam]" },
+          { label: "Lincs", waarde: "[n]" },
+          { label: "Sinds", waarde: "[jaar]" },
+        ])}
+        beeld={{ kleur: null, initiaal: "" }}
+        naam="[jouw naam]"
+        ingangen={[
+          { label: "Mijn bijdragen", rechts: "[n]", open: niets },
+          { label: "Mijn lincs", rechts: "[n]", open: niets },
+          { label: "Thema en stand", rechts: `Catalogus · ${stand === "dark" ? "donker" : "licht"}`, open: niets },
+          { label: "Instellingen", rechts: "", open: niets },
+        ]}
+      />
+    ),
+  },
+  "n-lincs": {
+    hoogte: 844,
+    render: () => (
+      <LincsView
+        regels={[
+          { label: "Jij", waarde: "Mijn lincs" },
+          { label: "Totaal", waarde: "[n]" },
+        ]}
+        terug={niets}
+        toevoegen={niets}
+        lincs={[
+          { id: "1", naam: "De man coysman", gebruiker: "[gebruikersnaam]", sinds: "[jaar]", nieuw: "—", linc: { kleur: K.rood, initiaal: "D" }, open: niets },
+          { id: "2", naam: "Waveman de 1e", gebruiker: "[gebruikersnaam]", sinds: "[jaar]", nieuw: "—", linc: { kleur: K.oker, initiaal: "W" }, open: niets },
+          { id: "3", naam: "Mie", gebruiker: "[gebruikersnaam]", sinds: "[jaar]", nieuw: "—", linc: { kleur: K.fris, initiaal: "M" }, open: niets },
+          { id: "4", naam: "johanna.coysman", gebruiker: "[gebruikersnaam]", sinds: "[jaar]", nieuw: "—", linc: { kleur: K.zuur, initiaal: "J" }, open: niets },
+        ]}
+      />
+    ),
+  },
+  "n-instellingen": {
+    hoogte: 844,
+    render: (stand) => <InstellingenView kop={N_INSTELLINGEN_KOP} terug={niets} regels={nInstellingen(stand)} />,
+  },
+  "n-uitloggen": {
+    hoogte: 844,
+    render: (stand) => <InstellingenView kop={N_INSTELLINGEN_KOP} terug={niets} regels={nInstellingen(stand)} laag={<UitlogBlad open sluit={niets} uitloggen={niets} />} />,
+  },
+  "n-herstelcode": {
+    hoogte: 844,
+    render: () => (
+      <HerstelcodeView
+        terug={niets}
+        status="[gemaakt / nog niet]"
+        code="[herstelcode]"
+        staat="rust"
+        staatTekst="Nog niet gekopieerd · tik om te kopiëren"
+        kopieer={niets}
+        knop={{ label: "Klaar", onPress: niets }}
+      />
+    ),
+  },
+  "n-profiel-bewerken": { hoogte: 844, render: () => nProfielBewerken("rust") },
+  "n-bewaar-bezig": { hoogte: 844, render: () => nProfielBewerken("bezig") },
+  "n-bewaar-gelukt": { hoogte: 844, render: () => nProfielBewerken("gelukt") },
+  "n-bewaar-fout": { hoogte: 844, render: () => nProfielBewerken("fout") },
+  "n-profiel": {
+    hoogte: 844,
+    render: () => (
+      <ProfielView
+        kop={[
+          { label: "Profiel", waarde: "Mie" },
+          { label: "Lincs sinds", waarde: "[jaar]" },
+          { label: "Bijdragen", waarde: "[n]" },
+        ]}
+        terug={niets}
+        meer={niets}
+        beeld={{ kleur: K.fris, initiaal: "M" }}
+        naam="Mie"
+        bio=""
+        bericht={niets}
+        knoppen={[]}
+        stukken={[BEELD.drank, BEELD.kamer, BEELD.tafel].map((b, i) => ({ id: String(i), beeld: b, voorwerp: null, regels: [], label: `Bijdrage ${i + 1}`, open: niets }))}
+      />
+    ),
+  },
   // Geen ontwerp en geen referentie: een lange tekst in bladzijden, zoals op de bijdrage.
   "tekst-bladen": {
     render: () => (
@@ -625,37 +685,29 @@ export const VOORBEELDEN: Record<string, Voorbeeld> = {
   event: {
     render: () => (
       <EventView
-        kop={[
-          { label: "Event", waarde: "Sri Lanka 2027" },
-          { label: "Wanneer", waarde: "10 jan" },
-          { label: "Status", waarde: "gepland" },
-        ]}
         terug={niets}
-        dag="10"
-        maand="JAN"
+        wanneer="10 jan · 14:00"
+        waar="Colombo"
         titelTekst="Sri Lanka 2027"
         regels={[
-          { label: "Wanneer", waarde: "zo — ma" },
-          { label: "Waar", waarde: "—" },
           { label: "Van", waarde: "jij" },
           { label: "Gasten", waarde: "3" },
-          { label: "Toegang", waarde: "open" },
+          { label: "Status", waarde: "je komt" },
         ]}
         omschrijving="Drie weken rondreizen, van Colombo naar de theevelden."
         gasten={[
-          { naam: "Tom", beeld: BEELD.katHero, initiaal: "T" },
-          { naam: "Mie", kleur: K.groen, initiaal: "M" },
-          { naam: "Sem", kleur: K.blauw, initiaal: "S" },
+          { naam: "Tom", beeld: BEELD.katHero, initiaal: "T", status: "gastheer · komt" },
+          { naam: "Mie", kleur: K.groen, initiaal: "M", status: "misschien" },
+          { naam: "Sem", kleur: K.blauw, initiaal: "S", status: "nog geen antwoord" },
         ]}
-        gastenOpen={niets}
         antwoord="yes"
         kom={niets}
-        misschien={niets}
-        telling="1 komt"
+        kanNiet={niets}
         voorbij={false}
         voegToe={niets}
         voegToeTekst="Voeg toe"
         handelingen={[
+          { label: "Misschien", doe: niets },
           { label: "Kopieer link", doe: niets },
           { label: "Uitnodigen", doe: niets },
           { label: "Bewerk", doe: niets },
@@ -667,6 +719,108 @@ export const VOORBEELDEN: Record<string, Voorbeeld> = {
           { id: "2", voorwerp: <Foto b={132} h={168} beeld={BEELD.tafel} />, regels: [{ label: "Wie", waarde: "Jij" }, { label: "Soort", waarde: "foto" }, { label: "Tijd", waarde: "15:40" }], label: "Foto" },
           { id: "3", voorwerp: <TekstBlad tekst="Vergeet de muggenspray niet" />, regels: [{ label: "Wie", waarde: "Sem" }, { label: "Soort", waarde: "tekst" }, { label: "Tijd", waarde: "16:10" }], label: "Tekst" },
         ]}
+      />
+    ),
+  },
+  /** Events (ontwerp "Events, licht"). */
+  "n-events": {
+    hoogte: 844,
+    render: () => {
+      const rij = (id: string) => ({
+        id,
+        dag: "[d]",
+        maand: "[mnd]",
+        titel: "[naam event]",
+        regels: [],
+        kort: [
+          { label: "Waar", waarde: "[plek]" },
+          { label: "Jij", waarde: "[komt / nog niet]" },
+        ],
+        komen: [],
+        jijKomt: false,
+        open: niets,
+        kom: niets,
+        komNiet: niets,
+      });
+      return (
+        <EventsView
+          hoofd={HOOFD([
+            { label: "Gepland", waarde: "3 events" },
+            { label: "Eerstvolgende", waarde: "[datum]" },
+            { label: "Jij komt", waarde: "[n] van 3" },
+          ])}
+          rijen={[rij("1"), rij("2"), rij("3")]}
+        />
+      );
+    },
+  },
+  /** Eén event (ontwerp "Event, licht"). */
+  "n-event": {
+    hoogte: 844,
+    render: () => (
+      <EventView
+        terug={niets}
+        wanneer="[datum en uur]"
+        waar="[plek]"
+        titelTekst="[naam event]"
+        regels={[
+          { label: "Van", waarde: "[naam]" },
+          { label: "Gasten", waarde: "[n]" },
+          { label: "Status", waarde: "[je antwoord]" },
+        ]}
+        gasten={[
+          { naam: "Mie", kleur: K.fris, initiaal: "M", status: "[komt]" },
+          { naam: "johanna.coysman", kleur: K.zuur, initiaal: "J", status: "[nog geen antwoord]" },
+        ]}
+        antwoord={null}
+        kom={niets}
+        kanNiet={niets}
+        voorbij={false}
+        voegToe={niets}
+        voegToeTekst="Voeg toe"
+        handelingen={[{ label: "Misschien", doe: niets }]}
+        melding="Foto's en video's van een event zijn niet end-to-end versleuteld, zoals je gesprekken wel zijn."
+        bijdragen={[]}
+        leeg={{ titel: "Nog niets toegevoegd", tekst: "Wees de eerste: maak een foto, of kies foto's en video's uit je bibliotheek." }}
+      />
+    ),
+  },
+  /** Feed › Meldingen (ontwerp "Meldingen, licht"). */
+  "n-meldingen": {
+    hoogte: 844,
+    render: () => (
+      <MeldingenView
+        regels={[
+          { label: "Feed", waarde: "Meldingen" },
+          { label: "Nieuw", waarde: "2" },
+        ]}
+        terug={niets}
+        allesGelezen={niets}
+        rijen={[
+          { id: "1", linc: { kleur: K.zuur, initiaal: "J" }, naam: "johanna.coysman", rest: " vindt je bijdrage leuk", tijd: "[tijd]", nieuw: true, open: niets },
+          { id: "2", linc: { kleur: K.fris, initiaal: "M" }, naam: "Mie", rest: " reageerde op je bijdrage", tijd: "[tijd]", nieuw: true, open: niets },
+          { id: "3", linc: { kleur: K.oker, initiaal: "W" }, naam: "Waveman de 1e", rest: " noemde je in een gesprek", tijd: "[tijd]", nieuw: false, open: niets },
+        ]}
+      />
+    ),
+  },
+  /** Feed › Bijdrage (ontwerp "Bijdrage, licht"). */
+  "n-bijdrage": { hoogte: 844, render: () => bijdrage("rust") },
+  /** De feed zonder verbinding (ontwerp "Geen verbinding, licht"). */
+  "n-geen-verbinding": {
+    hoogte: 844,
+    render: () => (
+      <FeedLijst
+        regels={[
+          { label: "Nieuw", waarde: "3 bijdragen" },
+          { label: "Laatst", waarde: "Mie · [tijd]" },
+          { label: "Straks", waarde: "[eerstvolgende event]" },
+        ]}
+        rijen={FEED_RIJEN}
+        nieuweMeldingen={2}
+        ongelezen
+        verbinding={{ tekst: "Geen verbinding", opnieuw: niets }}
+        doe={{ open: niets, leuk: niets, dubbel: niets, reacties: niets, doorsturen: niets, meer: niets, profiel: niets, meldingen: niets, nieuw: niets, tab: niets }}
       />
     ),
   },
@@ -832,3 +986,56 @@ const FEED_RIJEN: FeedRij[] = [
     eigen: false,
   },
 ];
+
+// ---------------------------------------------------------------
+// Jij › Instellingen en Profiel bewerken (ontwerp "app vanuit de code")
+// ---------------------------------------------------------------
+
+const N_INSTELLINGEN_KOP = [
+  { label: "Jij", waarde: "Instellingen" },
+  { label: "Versie", waarde: "[n]" },
+];
+
+function nInstellingen(stand: "light" | "dark"): Instelling[] {
+  return [
+    { soort: "groep", titel: "Weergave" },
+    { soort: "keuze", label: "Thema", opties: [{ label: "Catalogus", aan: true, kies: niets }] },
+    {
+      soort: "keuze",
+      label: "Stand",
+      opties: [
+        { label: "Licht", aan: stand === "light", kies: niets },
+        { label: "Donker", aan: stand === "dark", kies: niets },
+      ],
+    },
+    { soort: "keuze", label: "Taal", opties: [{ label: "NL", aan: true, kies: niets }] },
+    { soort: "groep", titel: "Privé" },
+    { soort: "regel", label: "Versleuteling", waarde: "Alleen jij en je lincs", pijl: false },
+    { soort: "regel", label: "Herstelcode", waarde: "", open: niets },
+    { soort: "regel", label: "Toestel koppelen", waarde: "", open: niets },
+    { soort: "regel", label: "Passkey", waarde: "", open: niets },
+    { soort: "groep", titel: "Account" },
+    { soort: "regel", label: "Profiel bewerken", waarde: "", open: niets },
+    { soort: "regel", label: "Uitloggen", waarde: "", open: niets, gevaar: true },
+  ];
+}
+
+/** Profiel bewerken in een van de vier standen van Bewaar. */
+function nProfielBewerken(staat: "rust" | "bezig" | "gelukt" | "fout") {
+  const tekst = { rust: "Wijzigingen niet bewaard", bezig: "Bezig met bewaren…", gelukt: "Bewaard · [tijd]", fout: "Niet bewaard · geen verbinding" }[staat];
+  const status = { rust: "niet bewaard", bezig: "bezig", gelukt: "bewaard", fout: "niet bewaard" }[staat];
+  const knop = staat === "gelukt" ? { label: "Klaar", onPress: niets } : { label: staat === "fout" ? "Opnieuw" : "Bewaar", onPress: niets, uit: staat === "bezig" };
+  return (
+    <ProfielBewerkenView
+      terug={niets}
+      status={status}
+      naam={{ waarde: "[jouw naam]", zet: niets }}
+      gebruiker={{ waarde: "[gebruikersnaam]", zet: niets }}
+      foto={{ kleur: K.oranje, initiaal: "J" }}
+      kiesFoto={niets}
+      staat={staat}
+      staatTekst={tekst}
+      knop={knop}
+    />
+  );
+}

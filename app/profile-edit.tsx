@@ -3,12 +3,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, Text, TextInput, View, type TextInputProps } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View, type TextInputProps } from "react-native";
 
 import { Avatar } from "@/components/Avatar";
 import { CharCount } from "@/components/CharCount";
 import { FormatBar } from "@/components/FormatBar";
 import { bodyStyle, Button, Field, IconBtn, labelStyle, Note, Section, SubPage } from "@/components/lincin/SubPage";
+import { Band } from "@/components/lincin/catalogus/Delen";
+import { GroepKop, Rij, UitlegRij, VeldRij } from "@/components/lincin/catalogus/Rij";
+import { ProfielBewerkenView } from "@/components/lincin/catalogus/schermen/JijViews";
+import { lincKleur } from "@/components/lincin/catalogus/stijl";
+import type { Staat, TaakKnop } from "@/components/lincin/catalogus/Taakbalk";
 import { deleteMyAccount } from "@/lib/api/account";
 import { listBlockedUsers, unblockUser } from "@/lib/api/friends";
 import { useAuth } from "@/lib/auth/provider";
@@ -72,6 +77,9 @@ export default function ProfileEditScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Catalogus: wanneer bewaard, en wat er toen stond (zo weet de taakbalk of er sindsdien iets veranderde). */
+  const [bewaard, setBewaard] = useState<{ tijd: string; snap: string } | null>(null);
+  const [geladen, setGeladen] = useState<string | null>(null);
 
   const [password, setPwd] = useState("");
   const [passwordConfirm, setPwdConfirm] = useState("");
@@ -106,6 +114,7 @@ export default function ProfileEditScreen() {
         setBio(p.bio ?? "");
         setLinks(p.links ?? []);
         setAvatarUrl(p.avatar_url);
+        setGeladen(JSON.stringify([p.username, p.display_name ?? "", p.bio ?? "", p.links ?? [], null]));
       } catch (e: unknown) {
         if (cancelled) return;
         setLoadError(
@@ -180,6 +189,16 @@ export default function ProfileEditScreen() {
         }
       }
       await qc.invalidateQueries({ queryKey: ["profile", myUserId] });
+      if (th === "catalogus") {
+        // Catalogus blijft staan: de taakbalk zegt "Bewaard · 14:02", Klaar gaat terug.
+        const nu = new Date();
+        setPendingAvatar(null);
+        setBewaard({
+          tijd: `${String(nu.getHours()).padStart(2, "0")}:${String(nu.getMinutes()).padStart(2, "0")}`,
+          snap: JSON.stringify([username.toLowerCase(), displayName, bio, links, null]),
+        });
+        return;
+      }
       // Je gaat terug naar je profiel; daar staat niet dát het bewaard is.
       toast.show(pendingAvatar ? "Profiel en foto bewaard." : "Profiel bewaard.");
       safeBack(router, "/(app)/profile");
@@ -238,6 +257,140 @@ export default function ProfileEditScreen() {
       </View>
     </Pressable>
   ) : null;
+
+  if (th === "catalogus") {
+    const snap = JSON.stringify([username, displayName, bio, links, pendingAvatar?.uri ?? null]);
+    const gewijzigd = snap !== geladen;
+    const staat: Staat = !ready ? (loadError ? "fout" : "rust") : saving ? "bezig" : error ? "fout" : bewaard && bewaard.snap === snap ? "gelukt" : "rust";
+    const staatTekst = loading
+      ? "Laden…"
+      : loadError
+        ? "Niet geladen"
+        : staat === "bezig"
+          ? pendingAvatar
+            ? "Foto uploaden…"
+            : "Bezig met bewaren…"
+          : staat === "fout"
+            ? `Niet bewaard · ${error}`
+            : staat === "gelukt"
+              ? `Bewaard · ${bewaard!.tijd}`
+              : gewijzigd
+                ? "Wijzigingen niet bewaard"
+                : "Niets gewijzigd";
+    const knop: TaakKnop | null = !ready
+      ? null
+      : staat === "gelukt"
+        ? { label: "Klaar", onPress: () => safeBack(router, "/settings") }
+        : { label: staat === "fout" ? "Opnieuw" : "Bewaar", onPress: () => void onSave(), uit: !canSave };
+    return (
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ProfielBewerkenView
+          terug={() => safeBack(router, "/settings")}
+          status={staat === "bezig" ? "bezig" : staat === "gelukt" ? "bewaard" : gewijzigd || staat === "fout" ? "niet bewaard" : "ongewijzigd"}
+          naam={{ waarde: displayName, zet: setDisplayName }}
+          gebruiker={{ waarde: username, zet: (v) => setUsername(v.toLowerCase()), fout: usernameError }}
+          foto={{ beeld: avatarUrl, kleur: lincKleur(myUserId), initiaal: (displayName || username || "?").slice(0, 1).toUpperCase() }}
+          kiesFoto={() => void onPickAvatar()}
+          staat={staat}
+          staatTekst={staatTekst}
+          knop={knop}
+          melding={loading ? { tekst: "Laden…" } : loadError ? { tekst: loadError, gevaar: true } : null}
+        >
+          {/* Niet in het ontwerp, wel in de app: in dezelfde rijen eronder. */}
+          {error ? <UitlegRij tekst={error} gevaar /> : null}
+          <Band style={{ paddingTop: 10, paddingHorizontal: 12 }}>
+            <FormatBar
+              value={bio}
+              selection={bioSelection}
+              onChange={(next) => {
+                setBio(next.text);
+                setForcedBioSelection(next.selection);
+              }}
+            />
+          </Band>
+          <VeldRij
+            label="Bio"
+            value={bio}
+            onChangeText={setBio}
+            onSelectionChange={(e) => {
+              setBioSelection(e.nativeEvent.selection);
+              if (forcedBioSelection) setForcedBioSelection(null);
+            }}
+            selection={forcedBioSelection ?? undefined}
+            placeholder="Waar ben je mee bezig?"
+            multiline
+            maxLength={280}
+            hoogte={88}
+            uitleg={`${bio.length}/280 · Selecteer tekst en tik B of I, of typ **vet** en *cursief*.`}
+          />
+          <GroepKop titel={`Links · ${links.length}/${MAX_PROFILE_LINKS}`} />
+          {links.map((link, i) => (
+            <View key={i}>
+              <VeldRij
+                label={`Link ${i + 1} · naam`}
+                value={link.label}
+                onChangeText={(t) => setLinks((prev) => prev.map((l, j) => (j === i ? { ...l, label: t } : l)))}
+                placeholder="Naam"
+                maxLength={48}
+              />
+              <VeldRij
+                label={`Link ${i + 1} · adres`}
+                value={link.url}
+                onChangeText={(t) => setLinks((prev) => prev.map((l, j) => (j === i ? { ...l, url: t } : l)))}
+                placeholder="voorbeeld.be"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                maxLength={200}
+              />
+              <Rij label={`Link ${i + 1} verwijderen`} gevaar pijl={false} onPress={() => setLinks((prev) => prev.filter((_, j) => j !== i))} />
+            </View>
+          ))}
+          {links.length < MAX_PROFILE_LINKS ? (
+            <Rij label="Link toevoegen" waarde={links.length ? "" : "Zonder naam het adres"} onPress={() => setLinks((prev) => [...prev, { label: "", url: "" }])} />
+          ) : null}
+          <GroepKop titel="Wachtwoord" />
+          <VeldRij
+            label="Nieuw wachtwoord"
+            value={password}
+            onChangeText={setPwd}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="new-password"
+            textContentType="newPassword"
+            placeholder="min. 8 tekens"
+            fout={password.length > 0 && password.length < 8 ? "Minstens 8 tekens." : null}
+            uitleg="Waarmee je inlogt; je blijft overal ingelogd."
+          />
+          <VeldRij
+            label="Bevestig"
+            value={passwordConfirm}
+            onChangeText={setPwdConfirm}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="new-password"
+            textContentType="newPassword"
+            placeholder="herhaal je wachtwoord"
+            onSubmitEditing={() => {
+              if (passwordValid) void onSavePassword();
+            }}
+            fout={!(password.length > 0 && password.length < 8) && passwordConfirm.length > 0 && password !== passwordConfirm ? "De bevestiging is niet hetzelfde." : null}
+          />
+          <Rij
+            label="Wachtwoord opslaan"
+            waarde={pwdSaving ? "bezig" : pwdResult?.ok ? "ingesteld" : ""}
+            uit={!passwordValid}
+            onPress={() => void onSavePassword()}
+          />
+          {pwdResult && pwdResult.ok === false ? <UitlegRij tekst={pwdResult.message} gevaar /> : null}
+          <BlockedUsers catalogus />
+          <DeleteAccount catalogus />
+        </ProfielBewerkenView>
+      </KeyboardAvoidingView>
+    );
+  }
 
   return (
     <SubPage
@@ -451,7 +604,7 @@ export default function ProfileEditScreen() {
 }
 
 /** Wie je blokkeerde (0106), met opheffen. Alleen als er iemand is. */
-function BlockedUsers() {
+function BlockedUsers({ catalogus = false }: { catalogus?: boolean }) {
   const th = useThemeSpec().id;
   const qc = useQueryClient();
   const toast = useToast();
@@ -469,6 +622,17 @@ function BlockedUsers() {
     } finally {
       setBusy(null);
     }
+  }
+
+  if (catalogus) {
+    return (
+      <>
+        <GroepKop titel="Geblokkeerd" />
+        {blocked.data.map((u) => (
+          <Rij key={u.id} label={u.display_name || `@${u.username}`} waarde={busy === u.id ? "bezig" : "Opheffen"} pijl={false} onPress={() => void onUnblock(u.id)} />
+        ))}
+      </>
+    );
   }
 
   return (
@@ -492,7 +656,7 @@ function BlockedUsers() {
  * browservenster: eerst de knop, dan zeggen wat er weggaat en nog eens
  * bevestigen.
  */
-function DeleteAccount() {
+function DeleteAccount({ catalogus = false }: { catalogus?: boolean }) {
   const { signOut } = useAuth();
   const th = useThemeSpec().id;
   const [ask, setAsk] = useState(false);
@@ -509,6 +673,24 @@ function DeleteAccount() {
       setError(e instanceof Error ? e.message : "Verwijderen lukte niet. Probeer het opnieuw.");
       setBusy(false);
     }
+  }
+
+  if (catalogus) {
+    return (
+      <>
+        <GroepKop titel="Account" />
+        {ask ? (
+          <>
+            <UitlegRij tekst="Je profiel, bijdragen, reacties, berichten, foto's en sleutels worden voorgoed gewist. Gesprekken blijven voor de anderen, zonder jouw berichten. Dit kan niet ongedaan gemaakt worden." />
+            <Rij label={busy ? "Bezig…" : "Ja, verwijder alles"} gevaar pijl={false} uit={busy} onPress={() => void onDelete()} />
+            <Rij label="Toch niet" pijl={false} uit={busy} onPress={() => setAsk(false)} />
+          </>
+        ) : (
+          <Rij label="Account verwijderen" gevaar pijl={false} onPress={() => setAsk(true)} />
+        )}
+        {error ? <UitlegRij tekst={error} gevaar /> : null}
+      </>
+    );
   }
 
   return (
