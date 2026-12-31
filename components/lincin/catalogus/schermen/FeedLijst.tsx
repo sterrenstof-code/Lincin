@@ -69,6 +69,7 @@ export function FeedLijst({
   rijen,
   nieuweMeldingen,
   ongelezen,
+  berichten = 0,
   laden = false,
   fout,
   verbinding,
@@ -80,6 +81,8 @@ export function FeedLijst({
   rijen: FeedRij[];
   nieuweMeldingen: number;
   ongelezen: boolean;
+  /** Het aantal ongelezen berichten, bij Gesprekken in de tabbalk. */
+  berichten?: number;
   laden?: boolean;
   fout?: { tekst: string; opnieuw: () => void };
   /**
@@ -130,7 +133,7 @@ export function FeedLijst({
       }
     />
   );
-  const tabbalk = <Tabbalk glas actief="feed" ongelezen={ongelezen} onKies={doe.tab} />;
+  const tabbalk = <Tabbalk glas actief="feed" ongelezen={ongelezen} berichten={berichten} onKies={doe.tab} />;
   // De verbindingsbalk staat in de voet, recht boven de tabbalk; de lijn schuift er ook onder door.
   const voet = verbinding ? (
     <>

@@ -119,6 +119,7 @@ export function FeedCatalogus() {
         rijen={rijen}
         nieuweMeldingen={nav.nieuweMeldingen}
         ongelezen={nav.ongelezen}
+        berichten={nav.berichten}
         laden={f.feed.isLoading}
         fout={zonder && !f.cards.length ? { tekst: "De bijdragen laadden niet.", opnieuw: () => f.refresh() } : undefined}
         verbinding={zonder ? { tekst: online ? "De feed laadde niet" : "Geen verbinding", opnieuw: () => void f.refresh(), bezig: f.feed.isFetching } : null}

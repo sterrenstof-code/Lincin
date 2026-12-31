@@ -83,7 +83,8 @@ export function Kop({ actief, nav, knop, helder }: { actief: Tab | null; nav: Ka
         {TABS.map(([k, n]) => (
           <a key={k} aria-current={actief === k ? "page" : undefined} {...klikbaar(() => nav.tab(k))}>
             {n}
-            <NieuwTeken n={nav.tellers[k]} />
+            {/* Bij Gesprekken het aantal ongelezen berichten (Tom, 31 dec); elders het vierkantje. */}
+            {k === "chats" ? <Teller n={nav.tellers[k]} /> : <NieuwTeken n={nav.tellers[k]} />}
           </a>
         ))}
       </nav>

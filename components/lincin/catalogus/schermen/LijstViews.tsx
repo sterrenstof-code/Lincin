@@ -23,6 +23,8 @@ export type Hoofd = {
   regels: Regel[];
   nieuweMeldingen: number;
   ongelezen: boolean;
+  /** Het aantal ongelezen berichten (bij Gesprekken in de tabbalk). */
+  berichten?: number;
   /** Nieuwe bijdragen of reacties in de feed. */
   feedNieuw?: boolean;
   meldingen: () => void;
@@ -70,7 +72,7 @@ export function GesprekkenView({ hoofd, rijen, stand, onderaan }: { hoofd: Hoofd
     <Scherm
       zwevend={{ boven: KOP_ZWEEF, onder: VOET_ZWEEF }}
       kop={<HoofdKop h={hoofd} glas />}
-      voet={<Tabbalk glas actief="chats" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}
+      voet={<Tabbalk glas actief="chats" ongelezen={hoofd.ongelezen} berichten={hoofd.berichten} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}
     >
       {rijen.map((r) => {
         const vet = r.nieuw > 0;
@@ -165,7 +167,7 @@ export function EventsView({
     <Scherm
       zwevend={{ boven: KOP_ZWEEF, onder: VOET_ZWEEF }}
       kop={<Kop glas regels={hoofd.regels} rechts={<Plus label="Nieuw event" onPress={plan ?? hoofd.nieuw} />} />}
-      voet={<Tabbalk glas actief="events" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}
+      voet={<Tabbalk glas actief="events" ongelezen={hoofd.ongelezen} berichten={hoofd.berichten} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}
     >
       {rijen.map((e) => (
         <Band
@@ -211,7 +213,7 @@ export function JijView({ hoofd, beeld, naam, ingangen, onBeeld }: { hoofd: Hoof
   const c = useCat();
   const foto = beeld.beeld ? <Foto b={120} h={150} beeld={beeld.beeld} /> : <Linc maat={120} letterMaat={40} {...beeld} style={{ height: 150 }} testID="voorwerp" />;
   return (
-    <Scherm kop={<Kop regels={hoofd.regels} />} voet={<Tabbalk actief="you" ongelezen={hoofd.ongelezen} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}>
+    <Scherm kop={<Kop regels={hoofd.regels} />} voet={<Tabbalk actief="you" ongelezen={hoofd.ongelezen} berichten={hoofd.berichten} feedNieuw={hoofd.feedNieuw} onKies={hoofd.tab} />}>
       <Band style={{ paddingTop: 24, paddingHorizontal: 12, paddingBottom: 20, alignItems: "center", rowGap: 14 }}>
         {onBeeld ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Profiel en foto bewerken" onPress={onBeeld}>

@@ -2,7 +2,9 @@ import { useEffect } from "react";
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 
-import { NAAD, tabTekst, useCat, VOET_ZWEEF, wazig } from "./stijl";
+import { CATALOGUS } from "@/lib/design/theme";
+
+import { letter, NAAD, tabTekst, useCat, VOET_ZWEEF, wazig } from "./stijl";
 
 export type CatTab = "feed" | "chats" | "events" | "you";
 
@@ -24,6 +26,7 @@ export function Tabbalk({
   feedNieuw = false,
   onKies,
   glas = true,
+  berichten = 0,
 }: {
   actief: CatTab;
   ongelezen: boolean;
@@ -31,6 +34,8 @@ export function Tabbalk({
   onKies?: (tab: CatTab) => void;
   /** Zwevend glas: elk tabblad een eigen vak, Gesprekken breder, het puntje klopt. */
   glas?: boolean;
+  /** Het aantal ongelezen berichten: staat als getal bij Gesprekken. */
+  berichten?: number;
 }) {
   const c = useCat();
   return (
@@ -51,7 +56,9 @@ export function Tabbalk({
             key={tab}
             accessibilityRole="tab"
             accessibilityState={{ selected: aan }}
-            accessibilityLabel={punt ? `${label}, ${tab === "feed" ? "nieuw" : "ongelezen"}` : label}
+            accessibilityLabel={
+              tab === "chats" && berichten > 0 ? `${label}, ${berichten} ongelezen` : punt ? `${label}, ${tab === "feed" ? "nieuw" : "ongelezen"}` : label
+            }
             onPress={() => onKies?.(tab)}
             style={[
               { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "center" },
@@ -59,7 +66,9 @@ export function Tabbalk({
             ]}
           >
             {aan ? <View style={{ borderBottomWidth: 2, borderBottomColor: c.inkt, paddingBottom: 3 }}>{woord}</View> : woord}
-            {punt ? glas ? <Klopt style={{ marginLeft: 6 }} /> : <View style={{ width: 6, height: 6, backgroundColor: c.accent, marginLeft: 6 }} /> : null}
+            {tab === "chats" && berichten > 0 ? (
+              <Aantal n={berichten} />
+            ) : punt ? glas ? <Klopt style={{ marginLeft: 6 }} /> : <View style={{ width: 6, height: 6, backgroundColor: c.accent, marginLeft: 6 }} /> : null}
           </Pressable>
         );
       })}
@@ -88,6 +97,15 @@ export function Klopt({ maat = 6, style }: { maat?: number; style?: StyleProp<Vi
     <View pointerEvents="none" style={[{ width: maat, height: maat }, style]}>
       <Animated.View style={[vlak, { position: "absolute", left: 0, top: 0 }, ring]} />
       <View style={vlak} />
+    </View>
+  );
+}
+
+/** Het aantal ongelezen berichten: een blokje in de accentkleur, zoals de teller op desktop. */
+function Aantal({ n }: { n: number }) {
+  return (
+    <View style={{ marginLeft: 6, minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 2, backgroundColor: CATALOGUS.light.accent, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ ...letter(700), fontSize: 10, color: CATALOGUS.lincInkt, fontVariant: ["tabular-nums"] }}>{n > 99 ? "99+" : n}</Text>
     </View>
   );
 }

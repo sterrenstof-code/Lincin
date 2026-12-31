@@ -902,6 +902,7 @@ export const VOORBEELDEN: Record<string, Voorbeeld> = {
         rijen={FEED_RIJEN}
         nieuweMeldingen={2}
         ongelezen
+        berichten={3}
         doe={{ open: niets, leuk: niets, dubbel: niets, reacties: niets, doorsturen: niets, meer: niets, profiel: niets, meldingen: niets, nieuw: niets, tab: niets }}
       />
     ),
